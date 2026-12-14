@@ -1,5 +1,7 @@
 // node scripts/lab-v2/generar-material.mjs <ruta del procedimiento aprobado .md>
+// node scripts/lab-v2/generar-material.mjs --en scripts/lab-v2/freno-servicio-en.md
 // Genera el procedimiento de ejemplo de Vespi Minería en PDF, Word y vista previa HTML.
+// With --en it writes only the English PDF (freno-servicio-v1-en.pdf) from the English text; the Spanish files stay.
 // El texto del procedimiento se copia tal cual desde el título, sin la nota inicial.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -7,10 +9,13 @@ import {
   AlignmentType, Document, Footer, Header, HeadingLevel, LevelFormat, Packer, Paragraph, TextRun,
 } from 'docx';
 
-const fuente = process.argv[2];
-if (!fuente) { console.error('Uso: node scripts/lab-v2/generar-material.mjs <procedimiento.md>'); process.exit(1); }
+const ingles = process.argv.includes('--en');
+const fuente = process.argv.slice(2).find(a => a !== '--en');
+if (!fuente) { console.error('Uso: node scripts/lab-v2/generar-material.mjs [--en] <procedimiento.md>'); process.exit(1); }
 const destino = new URL('../../public/lab/material/', import.meta.url);
-const MARCA = 'Documento de ejemplo de Vespi Minería · sin validez operacional';
+const MARCA = ingles ? 'Sample document from Vespi Mining · not valid for operations' : 'Documento de ejemplo de Vespi Minería · sin validez operacional';
+const CREADOR = ingles ? 'Vespi Mining · demo' : 'Vespi Minería · maqueta';
+const pagina_ = (i, total) => ingles ? `Page ${i} of ${total}` : 'Página ' + i + ' de ' + total;
 
 // ── Lectura del texto aprobado ──────────────────────────────────────────────
 const md = (await readFile(fuente, 'utf8')).replace(/\r\n/g, '\n');
@@ -26,7 +31,7 @@ for (const linea of lineas) {
   else bloques.push({ tipo: 'parrafo', texto: linea.trim() });
 }
 const codigo = bloques.shift().texto; // «Código: PRO-EJ-014 · Versión 1 · Área Transporte»
-if (!codigo.startsWith('Código: PRO-EJ-014')) throw new Error('El texto aprobado cambió de forma: ' + codigo);
+if (!codigo.startsWith(ingles ? 'Code: PRO-EJ-014' : 'Código: PRO-EJ-014')) throw new Error('El texto aprobado cambió de forma: ' + codigo);
 
 // «**negrita** resto» → tramos con su peso.
 function tramos(texto) {
@@ -39,7 +44,7 @@ async function pdf() {
   const doc = await PDFDocument.create();
   doc.setTitle(titulo);
   doc.setSubject(MARCA);
-  doc.setCreator('Vespi Minería · maqueta');
+  doc.setCreator(CREADOR);
   doc.setProducer('pdf-lib');
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -109,7 +114,7 @@ async function pdf() {
     hoja.drawLine({ start: { x: margen, y: alto - margen + 12 }, end: { x: ancho - margen, y: alto - margen + 12 }, thickness: 0.5, color: tenue });
     hoja.drawLine({ start: { x: margen, y: margen - 4 }, end: { x: ancho - margen, y: margen - 4 }, thickness: 0.5, color: tenue });
     hoja.drawText(MARCA, { x: margen, y: margen - 18, size: tamano, font: normal, color: tenue });
-    const numero = 'Página ' + (indice + 1) + ' de ' + paginas.length;
+    const numero = pagina_(indice + 1, paginas.length);
     hoja.drawText(numero, { x: ancho - margen - normal.widthOfTextAtSize(numero, tamano), y: margen - 18, size: tamano, font: normal, color: tenue });
   });
   return doc.save();
@@ -198,7 +203,12 @@ ${cuerpoHtml}<p class="marca pie">${escapar(MARCA)}</p>
 }
 
 await mkdir(destino, { recursive: true });
-await writeFile(new URL('freno-servicio-v1.pdf', destino), await pdf());
-await writeFile(new URL('freno-servicio-v1.docx', destino), await docx());
-await writeFile(new URL('freno-servicio-v1.html', destino), html());
-console.log('Generados PDF, Word y vista previa en ' + destino.pathname);
+if (ingles) {
+  await writeFile(new URL('freno-servicio-v1-en.pdf', destino), await pdf());
+  console.log('Wrote the English PDF in ' + destino.pathname);
+} else {
+  await writeFile(new URL('freno-servicio-v1.pdf', destino), await pdf());
+  await writeFile(new URL('freno-servicio-v1.docx', destino), await docx());
+  await writeFile(new URL('freno-servicio-v1.html', destino), html());
+  console.log('Generados PDF, Word y vista previa en ' + destino.pathname);
+}

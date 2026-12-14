@@ -12,6 +12,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import next from 'next';
 import { chromium, devices, webkit } from 'playwright';
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream } from 'pdf-lib';
 import { personasV2 } from '../src/lib/lab/v2/datos.ts';
 
 assert.ok(process.argv.includes('--built'), 'Run npm run build and try again with --built.');
@@ -100,6 +101,34 @@ async function espanol(pagina, raices = ['body']) {
 }
 // EN_INVENTARIO=1 lists every finding of a case instead of stopping at the first screen: for building, not for the record.
 const inventario = process.env.EN_INVENTARIO === '1';
+/** The same reading, for text outside the page: a PDF, or what a canvas drew. */
+function espanolDe(texto, donde) {
+  const permitida = new Set(PERMITIDAS);
+  const comun = new Set(FRECUENTES);
+  const hallados = [];
+  for (const fecha of texto.match(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/g) ?? []) hallados.push(`${donde}: date «${fecha}»`);
+  for (const palabra of texto.match(/\p{L}+/gu) ?? []) {
+    if (permitida.has(palabra) || (palabra.length <= 4 && palabra === palabra.toUpperCase())) continue;
+    if (/[áéíóúüñÁÉÍÓÚÜÑ¿¡]/.test(palabra) || comun.has(palabra.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) hallados.push(`${donde}: «${palabra}»`);
+  }
+  return [...new Set(hallados)];
+}
+/** The text of a PDF made with pdf-lib's standard fonts (WinAnsi), page by page. */
+async function textoDePdf(bytes) {
+  const doc = await PDFDocument.load(bytes);
+  let texto = (doc.getTitle() ?? '') + '\n';
+  for (const pagina of doc.getPages()) {
+    const contenidos = pagina.node.Contents();
+    const flujos = contenidos instanceof PDFArray ? contenidos.asArray().map(ref => pagina.doc.context.lookup(ref)) : [contenidos];
+    for (const flujo of flujos) {
+      const crudo = flujo instanceof PDFRawStream ? decodePDFRawStream(flujo).decode() : flujo.getContents();
+      for (const [, hex] of Buffer.from(crudo).toString('latin1').matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) texto += Buffer.from(hex, 'hex').toString('latin1') + ' ';
+    }
+    texto += '\n';
+  }
+  return texto;
+}
+
 async function sinEspanol(pagina, donde, raices) {
   const hallados = await espanol(pagina, raices);
   if (inventario) { for (const h of hallados) console.log(`INV ${donde} | ${h}`); return; }
@@ -446,6 +475,52 @@ caso('(d) supervisor validates, reviews quality and annuls, in English', [390, 1
   await sinEspanol(pagina, 'quality review sheet');
   await erroresDe(pagina, 'quality review sheet');
 });
+
+// ── (g) Documents and drawn text ──────────────────────────────────────────────────────────────────────────────────
+caso('(g) the two material PDFs have an English twin that reads in English, and the viewer shows it', [1440], async (pagina, origen) => {
+  for (const [archivo, titulo] of [['freno-servicio-v1-en.pdf', 'Using the service brake at overspeed'], ['calendario-evaluaciones-v1-en.pdf', 'Evaluation calendar for December']]) {
+    const respuesta = await pagina.request.get(origen + '/lab/material/' + archivo);
+    assert.equal(respuesta.status(), 200, archivo + ' is served');
+    const texto = await textoDePdf(await respuesta.body());
+    assert.ok(texto.includes(titulo), `${archivo} carries its English title`);
+    assert.deepEqual(espanolDe(texto, archivo), [], `${archivo} reads in English`);
+  }
+  await abrir(pagina, origen, en('rol=operador&seccion=instruccion&detalle=documento:freno-servicio'));
+  await yaLaConoce(pagina);
+  assert.match(await pagina.locator('dialog[open] iframe.m2-visor-pdf').getAttribute('src'), /freno-servicio-v1-en\.pdf$/, 'the viewer shows the English PDF');
+}, soloChromium('reads files the server sends and an iframe address; the engine does not change them'));
+
+caso('(g) the certificate PDF downloads in English', [1440], async (pagina, origen) => {
+  await abrir(pagina, origen, en('rol=operador&seccion=autorizaciones&detalle=certificado:certificado-001'));
+  await yaLaConoce(pagina);
+  const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.locator('dialog[open] .m2-certificado-acciones button').first().click()]);
+  assert.match(descarga.suggestedFilename(), /^certificate-VM-\d+\.pdf$/);
+  const ruta = await descarga.path();
+  const { readFile } = await import('node:fs/promises');
+  const texto = await textoDePdf(await readFile(ruta));
+  assert.ok(texto.includes('Training certificate'), 'the PDF has its English heading');
+  assert.deepEqual(espanolDe(texto, 'certificate PDF'), [], 'the certificate PDF reads in English');
+}, soloChromium('the PDF is built by the same code in every engine; the download is read in Chromium'));
+
+caso('(g) what the canvas draws, the certificate image and the downloadable card, is English', [390], async (pagina, origen) => {
+  await pagina.addInitScript(() => {
+    window.__dibujado = [];
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (texto, ...resto) { window.__dibujado.push(String(texto)); return original.call(this, texto, ...resto); };
+  });
+  await abrir(pagina, origen, en('rol=operador&seccion=autorizaciones&detalle=certificado:certificado-001'));
+  await yaLaConoce(pagina);
+  await pagina.locator('dialog[open] img.m2-certificado-imagen').waitFor();
+  const delCertificado = await pagina.evaluate(() => window.__dibujado.join(' | '));
+  await abrir(pagina, origen, en('rol=operador&seccion=perfil'));
+  await yaLaConoce(pagina);
+  await pagina.locator('.m2-tarjeta-persona-acciones .m2-secundario').click();
+  const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.locator('dialog[open] button.mobile-action').click()]);
+  assert.match(descarga.suggestedFilename(), /\.png$/);
+  const dibujado = delCertificado + ' | ' + await pagina.evaluate(() => window.__dibujado.join(' | '));
+  assert.ok(dibujado.includes('Vespi Mining'), 'the drawn brand is English: ' + dibujado);
+  assert.deepEqual(espanolDe(dibujado, 'canvas'), [], 'drawn text: ' + dibujado);
+}, soloChromium('patches the canvas of the page to read what it draws'));
 
 const app = next({ dev: false });
 const servidor = createServer(app.getRequestHandler());

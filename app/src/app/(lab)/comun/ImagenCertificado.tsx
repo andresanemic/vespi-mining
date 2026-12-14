@@ -9,30 +9,40 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Recibo } from '@/lib/lab/three-step';
 import { dia, nombre } from '../formato';
+import { useLang, type Lang } from '@/lib/i18n';
+import { etiqueta } from '@/lib/lab/v2/etiquetas';
 import { cargar, dibujarMarco, dibujarPiezas, dibujarTitulo, emblemaDe, lienzoDeTarjeta, terminar } from './lienzo';
 
-type Datos = { programa: string; equipo: string; persona: string; validado: string; vence?: string; numero: string };
+type Datos = { programa: string; equipo: string; persona: string; validado: string; vence?: string; numero: string; lang: Lang };
+
+// What the image and its alternative text say, in the language of the screen.
+const ROTULOS: Record<Lang, { validado: string; vigente: string; certificado: string; marca: string }> = {
+  es: { validado: 'Validado', vigente: 'Vigente hasta', certificado: 'Certificado', marca: 'Vespi Minería' },
+  en: { validado: 'Validated', vigente: 'Valid until', certificado: 'Certificate', marca: 'Vespi Mining' },
+};
 
 const sinUnion = (texto: string) => texto.replace(/\u2060/g, '');
 
-function datosDe(recibo: Recibo, vence?: string): Datos {
+function datosDe(recibo: Recibo, lang: Lang, vence?: string): Datos {
   return {
-    programa: recibo.programa, equipo: recibo.equipo, persona: nombre(recibo.alumnoId),
-    validado: sinUnion(dia(recibo.pasos[2].fecha!)), vence: vence ? sinUnion(dia(vence)) : undefined, numero: 'VM-' + recibo.numero,
+    programa: recibo.programa, equipo: etiqueta('equipo', recibo.equipo, lang), persona: nombre(recibo.alumnoId),
+    validado: sinUnion(dia(recibo.pasos[2].fecha!, lang)), vence: vence ? sinUnion(dia(vence, lang)) : undefined, numero: 'VM-' + recibo.numero, lang,
   };
 }
 
-export const textoAlternativo = (d: Datos) =>
-  `Certificado ${d.numero}: ${d.programa} en ${d.equipo}, de ${d.persona}. Validado el ${d.validado}.${d.vence ? ` Vigente hasta el ${d.vence}.` : ''}`;
+export const textoAlternativo = (d: Datos) => d.lang === 'en'
+  ? `Certificate ${d.numero}: ${d.programa} on ${d.equipo}, for ${d.persona}. Validated on ${d.validado}.${d.vence ? ` Valid until ${d.vence}.` : ''}`
+  : `Certificado ${d.numero}: ${d.programa} en ${d.equipo}, de ${d.persona}. Validado el ${d.validado}.${d.vence ? ` Vigente hasta el ${d.vence}.` : ''}`;
 
 async function dibujarCertificado(d: Datos): Promise<Blob> {
   const lienzo = await lienzoDeTarjeta();
   const emblema = await cargar(emblemaDe(d.programa) ?? '').catch(() => null);
   dibujarMarco(lienzo, emblema, false);
   const y = dibujarTitulo(lienzo, d.programa, [d.equipo], d.persona);
-  const datos = [{ suave: 'Validado', fuerte: d.validado }, ...(d.vence ? [{ suave: 'Vigente hasta', fuerte: d.vence }] : []), { suave: 'Certificado', fuerte: d.numero }];
+  const r = ROTULOS[d.lang];
+  const datos = [{ suave: r.validado, fuerte: d.validado }, ...(d.vence ? [{ suave: r.vigente, fuerte: d.vence }] : []), { suave: r.certificado, fuerte: d.numero }];
   await dibujarPiezas(lienzo, datos.map(dato => ({ ...dato, suaveArriba: true })), y, datos.length);
-  return terminar(lienzo);
+  return terminar(lienzo, r.marca);
 }
 
 // Una imagen por certificado, tema y datos: la miniatura y la hoja muestran la misma.
@@ -61,7 +71,8 @@ export type FormaCertificado = 'hoja' | 'ficha' | 'miniatura';
 
 export default function ImagenCertificado({ recibo, vence, forma = 'hoja' }: { recibo: Recibo; vence?: string; forma?: FormaCertificado }) {
   const tema = useSyncExternalStore(suscribirTema, leerTema, () => null);
-  const datos = datosDe(recibo, vence);
+  const lang = useLang();
+  const datos = datosDe(recibo, lang, vence);
   const clave = JSON.stringify([datos, tema]);
   const [lista, setLista] = useState<{ clave: string; url: string } | null>(null);
   useEffect(() => {

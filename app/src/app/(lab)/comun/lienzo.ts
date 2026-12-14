@@ -130,9 +130,10 @@ export async function dibujarPiezas({ ctx, color, cuerpo }: Lienzo, piezas: Piez
 }
 
 /** El pie y la imagen terminada. */
-export function terminar({ lienzo, ctx, color, cuerpo }: Lienzo): Promise<Blob> {
+export function terminar({ lienzo, ctx, color, cuerpo }: Lienzo, marca = 'Vespi Minería'): Promise<Blob> {
   ctx.fillStyle = color.apagado; ctx.font = `600 27px ${cuerpo}`;
-  ctx.fillText('Vespi Minería', X0, ALTO - 58);
+  // The brand at the foot, in the language of the image: «Vespi Mining» in English.
+  ctx.fillText(marca, X0, ALTO - 58);
   return new Promise<Blob>((listo, falla) => lienzo.toBlob(blob => blob ? listo(blob) : falla(new Error('No se pudo crear la imagen.')), 'image/png'));
 }
 

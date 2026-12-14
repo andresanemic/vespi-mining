@@ -27,15 +27,16 @@ import { useVistaProgramas } from './vistaProgramas';
  * arte aprobado para la tarjeta: la faena arriba y papel quieto abajo, de día o de noche según el tema de
  * quien la descarga. Abajo, las medallas ocupan el espacio como piezas con el emblema de su programa.
  */
-async function dibujar(tarjeta: Tarjeta, lugar: string): Promise<Blob> {
+async function dibujar(tarjeta: Tarjeta, lugar: string, lang: Lang): Promise<Blob> {
   const lienzo = await lienzoDeTarjeta();
   const foto = tarjeta.imagen.startsWith('data:');
   const retrato = await cargar(foto ? tarjeta.imagen : rutaArquetipo(tarjeta.imagen)).catch(() => null);
   dibujarMarco(lienzo, retrato, foto);
-  const y = dibujarTitulo(lienzo, tarjeta.nombre, [tarjeta.cargo, tarjeta.linea], lugar || undefined);
+  // The drawn text speaks the language of the screen, like the card on the page.
+  const y = dibujarTitulo(lienzo, tarjeta.nombre, [etiqueta('cargo', tarjeta.cargo, lang), mensaje(tarjeta.linea, lang)], lugar || undefined);
   const medallas = tarjeta.medallas.slice(0, 6);
-  await dibujarPiezas(lienzo, medallas.map(m => { const [programa, equipo] = m.split(' · '); return { emblema: EMBLEMAS[programa] ?? '', fuerte: programa, suave: equipo ?? '' }; }), y, medallas.length === 1 ? 1 : 2);
-  return terminar(lienzo);
+  await dibujarPiezas(lienzo, medallas.map(m => { const [programa, equipo] = m.split(' · '); return { emblema: EMBLEMAS[programa] ?? '', fuerte: programa, suave: etiqueta('equipo', equipo ?? '', lang) }; }), y, medallas.length === 1 ? 1 : 2);
+  return terminar(lienzo, lang === 'es' ? 'Vespi Minería' : 'Vespi Mining');
 }
 
 const nombreArchivo = (nombre: string) => 'tarjeta-' + nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
@@ -69,7 +70,7 @@ export default function TarjetaPersona({ personaId }: { personaId: string }) {
     if (!tarjeta) return;
     setOcupada(true); setError('');
     try {
-      const blob = await dibujar(tarjeta, !tarjeta.etapa ? '' : porTipo ? tipo.texto : `${texto} · ${etapas}`);
+      const blob = await dibujar(tarjeta, !tarjeta.etapa ? '' : porTipo ? m(tipo.texto) : `${m(texto)} · ${m(etapas)}`, lang);
       const enlace = document.createElement('a');
       enlace.href = URL.createObjectURL(blob);
       enlace.download = nombreArchivo(tarjeta.nombre);

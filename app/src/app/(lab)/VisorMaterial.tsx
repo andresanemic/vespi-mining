@@ -65,8 +65,10 @@ export default function VisorMaterial({ material }: { material: Material }) {
   const id = useId();
   const esOperador = rol === 'operador';
   const subido = material.subido;
-  const url = material.formatos[formato] ?? '';
   const lang = useLang();
+  // The seed PDFs have an English twin (-en.pdf); a file uploaded in the visit is shown as it is.
+  const original = material.formatos[formato] ?? '';
+  const url = lang === 'en' && formato === 'pdf' && original.startsWith('/lab/material/') ? original.replace(/\.pdf$/, '-en.pdf') : original;
   const t = COPY[lang];
   const titulo = mensaje(material.titulo, lang);
   // En escritorio el PDF se muestra dentro de la app: verlo cuenta como abrirlo. En el teléfono hay que
