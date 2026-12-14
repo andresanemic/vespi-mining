@@ -1,5 +1,5 @@
 // Writes the vectors shared by circuits/, contracts/ and app/ (app/src/lib/chain/vectors/vigencia.json).
-// Every value of the circuit (field elements, equipment, program, mask, dates, ids) is a decimal string;
+// Every value of the circuit (field elements, equipment, program, mask, dates) is a decimal string;
 // keys ending in Hex are 64-char big-endian hex; only indices and the tree depth are JSON numbers.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -58,7 +58,7 @@ const vectors = {
   publicOrder: PUBLIC_ORDER,
   privateInputs: PRIVATE_INPUTS,
   conventions: {
-    field: 'BN254 scalar field. Every circuit value (field elements, equipo, programa, mascara, dates, ids) is a decimal string below r; keys ending in Hex are the same value as 64 hex chars, big-endian; only index, credentialIndex and depth are JSON numbers.',
+    field: 'BN254 scalar field. Every circuit value (field elements, equipo, programa, mascara, dates) is a decimal string below r; keys ending in Hex are 64 hex chars, big-endian: the same field value, or the 32 bytes of the period id (periodIdHex); only index, credentialIndex and depth are JSON numbers.',
     digestToField: 'A 32-byte digest is read big-endian with its most significant byte set to zero.',
     commitment: 'Poseidon(secreto)',
     leaf: 'Poseidon(commitment, equipo, programa, vigenteDesde, vigenteHasta, hashRecibo, sal)',
@@ -67,8 +67,8 @@ const vectors = {
     pathBits: 'pathBits[i] is bit i of the leaf index (least significant first): 1 means the node at level i is a right child.',
     mask: 'Bit i of mascara, least significant first, accepts programa i (0 Inicia, 1 Puedo, 2 Mas, 3 Avanza).',
     dates: 'YYYYMMDD integers.',
-    periodId: 'crew_gate derives it from the escrow and the milestone: the first 8 bytes, as a u64 big-endian, of sha256(escrow as 56 ASCII chars || hito as u32 big-endian).',
-    periodContext: 'sha256(crewGate as 56 ASCII chars || "period" || periodId as u64 big-endian), top byte zeroed.',
+    periodId: 'crew_gate derives it from the escrow and the milestone: the 32-byte sha256(escrow as 56 ASCII chars || hito as u32 big-endian), given here as periodIdHex.',
+    periodContext: 'sha256(crewGate as 56 ASCII chars || "period" || the 32 bytes of the period id), top byte zeroed.',
     gateContext: 'sha256(crewGate as 56 ASCII chars || "gate" || gate id ASCII || date as u32 big-endian), top byte zeroed.',
     hashRecibo: 'Opaque here (sha256 of a test label, top byte zeroed); in the app it is the validation receipt digest, top byte zeroed.',
     soroban: 'G1 = x || y (32-byte big-endian each); G2 = x.c1 || x.c0 || y.c1 || y.c0 (imaginary part first); hex strings.',
@@ -76,7 +76,7 @@ const vectors = {
   crewGate: TEST_CREW_GATE,
   escrow: TEST_ESCROW,
   hito: String(TEST_HITO),
-  periodId: TEST_PERIOD_ID.toString(),
+  periodIdHex: TEST_PERIOD_ID.toString('hex'),
   gate: TEST_GATE,
   fechaControl: String(FECHA_CONTROL),
   mascara: String(MASCARA),

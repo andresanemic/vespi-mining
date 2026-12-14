@@ -91,15 +91,22 @@ test('the contract address encoder round-trips a known testnet contract', () => 
   assert.equal(contractStrKey(decodeContractStrKey(known)), known);
 });
 
-test("the vectors' period id is derived from their escrow and milestone, not from a counter", () => {
+test("the vectors' period id is the full sha256 of their escrow and milestone", () => {
   const v = JSON.parse(readFileSync(paths.vectors, 'utf8'));
   assert.equal(typeof v.escrow, 'string');
-  assert.equal(BigInt(v.periodId), periodIdOf(v.escrow, Number(v.hito)));
-  // The documented layout, by hand: sha256(escrow ASCII || hito u32 BE), first 8 bytes BE.
+  assert.equal(v.periodId, undefined, 'the truncated 8-byte id is gone');
+  // The documented layout, by hand: sha256(escrow ASCII || hito u32 BE), all 32 bytes.
   const h = Buffer.alloc(4);
   h.writeUInt32BE(Number(v.hito));
   const digest = createHash('sha256').update(Buffer.concat([Buffer.from(v.escrow, 'ascii'), h])).digest();
-  assert.equal(BigInt(v.periodId), BigInt('0x' + digest.subarray(0, 8).toString('hex')));
+  assert.equal(v.periodIdHex, digest.toString('hex'));
+  assert.equal(periodIdOf(v.escrow, Number(v.hito)).toString('hex'), v.periodIdHex);
+  // The payment context takes the 32 bytes of the id.
+  const ctx = createHash('sha256')
+    .update(Buffer.concat([Buffer.from(v.crewGate, 'ascii'), Buffer.from('period', 'ascii'), digest]))
+    .digest();
+  ctx[0] = 0;
+  assert.equal(v.contextsHex.period, ctx.toString('hex'));
 });
 
 test('every circuit value in the vectors is a decimal string; only indices and depth are numbers', () => {
@@ -118,7 +125,7 @@ test('the shared vectors reproduce: two leaves of the same tree, contexts, proof
   assert.ok(existsSync(paths.vectors), 'vectors file exists');
   const v = JSON.parse(readFileSync(paths.vectors, 'utf8'));
   assert.equal(v.vkSha256, sha256Hex(readFileSync(paths.keys.vk)));
-  assert.equal(BigInt(v.contexts.period), periodContext(v.crewGate, BigInt(v.periodId)));
+  assert.equal(BigInt(v.contexts.period), periodContext(v.crewGate, Buffer.from(v.periodIdHex, 'hex')));
   assert.equal(BigInt(v.contexts.gate), gateContext(v.crewGate, v.gate, Number(v.fechaControl)));
   assert.equal(v.contextsHex.period, BigInt(v.contexts.period).toString(16).padStart(64, '0'));
   assert.equal(v.contextsHex.gate, BigInt(v.contexts.gate).toString(16).padStart(64, '0'));

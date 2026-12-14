@@ -112,20 +112,20 @@ export function fieldToHex32(v) {
   return v.toString(16).padStart(64, '0');
 }
 
-// Id of the payment period that crew_gate opens on an escrow milestone: the first 8 bytes,
-// as a u64 big-endian, of sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian).
+// Id of the payment period that crew_gate opens on an escrow milestone: the 32-byte
+// sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian), as a Buffer.
 export function periodIdOf(escrow, hito) {
   if (escrow.length !== 56) throw new Error('escrow address must be 56 characters');
   const h = Buffer.alloc(4);
   h.writeUInt32BE(hito);
-  return createHash('sha256').update(Buffer.concat([Buffer.from(escrow, 'ascii'), h])).digest().readBigUInt64BE(0);
+  return createHash('sha256').update(Buffer.concat([Buffer.from(escrow, 'ascii'), h])).digest();
 }
 
-// Context of a payment period: sha256(crewGate ASCII || "period" || id as u64 big-endian), top byte zeroed.
+// Context of a payment period: sha256(crewGate ASCII || "period" || the 32 bytes of the id), top byte zeroed.
 export function periodContext(crewGate, periodId) {
   if (crewGate.length !== 56) throw new Error('crew_gate address must be 56 characters');
-  const id = Buffer.alloc(8);
-  id.writeBigUInt64BE(BigInt(periodId));
+  const id = Buffer.from(periodId);
+  if (id.length !== 32) throw new Error('period id must be 32 bytes');
   const bytes = createHash('sha256').update(Buffer.concat([Buffer.from(crewGate, 'ascii'), Buffer.from('period', 'ascii'), id])).digest();
   return digestToField(bytes);
 }

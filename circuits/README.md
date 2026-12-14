@@ -18,7 +18,7 @@ Private inputs: `secreto, programa, vigenteDesde, vigenteHasta, hashRecibo, sal,
 
 Equipment: 1 CAEX serie E, 2 loading shovel, 3 service truck, 4 drill. Programs: 0 Inicia, 1 Puedo, 2 Más, 3 Avanza.
 
-`contexto` binds a proof to one use. For a payment period it is `sha256(crew_gate address as 56 ASCII chars || "period" || period id as u64 big-endian)`, where crew_gate derives the period id from the escrow and its milestone (the first 8 bytes, big-endian, of `sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian)`); for a gate, `sha256(address || "gate" || gate id || date as u32 big-endian)`; in both cases with the most significant byte set to zero. The contract computes it; the app reads it from there before proving.
+`contexto` binds a proof to one use. For a payment period it is `sha256(crew_gate address as 56 ASCII chars || "period" || the 32 bytes of the period id)`, where the period id is `sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian)`; for a gate, `sha256(address || "gate" || gate id || date as u32 big-endian)`; in both cases with the most significant byte set to zero. The contract computes it; the app reads it from there before proving.
 
 ## Layout
 
