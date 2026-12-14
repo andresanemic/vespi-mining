@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["receipt_anchor"]
+members = ["receipt_anchor", "crew_gate"]
 
 [workspace.dependencies]
 soroban-sdk = "29.0.1"
