@@ -88,8 +88,8 @@ pub enum DataKey {
     Anchor,
     Root(Address),
     Revoked(Address, u32),
-    Period(u64),
-    Nullifier(u64, BytesN<32>),
+    Period(BytesN<32>),
+    Nullifier(BytesN<32>, BytesN<32>),
 }
 
 #[contract]
@@ -147,30 +147,30 @@ impl CrewGate {
         cupos: u32,
         escrow: Address,
         hito: u32,
-    ) -> Result<u64, Error> {
+    ) -> Result<BytesN<32>, Error> {
         let id = period::open(&env, owner, issuer, equipo, mascara, fecha_control, cupos, escrow, hito)?;
         bump(&env);
         Ok(id)
     }
 
-    pub fn period(env: Env, id: u64) -> Result<Period, Error> {
-        period::get(&env, id)
+    pub fn period(env: Env, id: BytesN<32>) -> Result<Period, Error> {
+        period::get(&env, &id)
     }
 
     /// Verifies the proof against the period and the issuer's current root; returns the new count.
-    pub fn submit(env: Env, period: u64, proof: Proof, nullifier: BytesN<32>) -> Result<u32, Error> {
-        let count = period::submit(&env, period, proof, nullifier)?;
+    pub fn submit(env: Env, period: BytesN<32>, proof: Proof, nullifier: BytesN<32>) -> Result<u32, Error> {
+        let count = period::submit(&env, &period, proof, nullifier)?;
         bump(&env);
         Ok(count)
     }
 
-    pub fn is_complete(env: Env, period: u64) -> Result<bool, Error> {
-        period::is_complete(&env, period)
+    pub fn is_complete(env: Env, period: BytesN<32>) -> Result<bool, Error> {
+        period::is_complete(&env, &period)
     }
 
     /// Approves the period's milestone on the escrow once every slot is filled. Anyone may call it.
-    pub fn approve(env: Env, period: u64) -> Result<(), Error> {
-        period::approve(&env, period)?;
+    pub fn approve(env: Env, period: BytesN<32>) -> Result<(), Error> {
+        period::approve(&env, &period)?;
         bump(&env);
         Ok(())
     }
@@ -202,8 +202,8 @@ impl CrewGate {
 
     // Contexts ------------------------------------------------------------------------------
 
-    pub fn period_context(env: Env, period: u64) -> BytesN<32> {
-        context::period(&env, period)
+    pub fn period_context(env: Env, period: BytesN<32>) -> BytesN<32> {
+        context::period(&env, &period)
     }
 
     pub fn gate_context(env: Env, gate: String, fecha: u32) -> BytesN<32> {

@@ -1,6 +1,6 @@
 //! The proof context: what binds a proof to one period of this contract, or to one gate on one day.
 //!
-//! period: sha256(crew_gate address as 56 ASCII chars || "period" || id as u64 big-endian)
+//! period: sha256(crew_gate address as 56 ASCII chars || "period" || the 32 bytes of the period id)
 //! gate:   sha256(crew_gate address as 56 ASCII chars || "gate" || gate id ASCII || date as u32 big-endian)
 //! In both, the most significant byte is set to zero so the value is a BN254 field element.
 
@@ -16,10 +16,10 @@ fn to_field(env: &Env, data: &Bytes) -> BytesN<32> {
     BytesN::from_array(env, &out)
 }
 
-pub fn period(env: &Env, id: u64) -> BytesN<32> {
+pub fn period(env: &Env, id: &BytesN<32>) -> BytesN<32> {
     let mut data = address_ascii(env);
     data.extend_from_slice(b"period");
-    data.extend_from_array(&id.to_be_bytes());
+    data.append(&Bytes::from(id.clone()));
     to_field(env, &data)
 }
 

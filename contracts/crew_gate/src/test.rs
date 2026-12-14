@@ -29,6 +29,9 @@ mod anchor_wasm {
         fn anchored(env: Env, signer: Address, receipt_hash: BytesN<32>) -> bool;
     }
 
+    /// The test sources of crew_gate; every other file in src/ is checked against the built wasm.
+    const TEST_FILES: [&str; 4] = ["test.rs", "test_review.rs", "test_second_set.rs", "test_third_set.rs"];
+
     /// Reads a built wasm and refuses it if any source file of its crate (tests aside) is newer.
     pub fn built(name: &str) -> std::vec::Vec<u8> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -37,7 +40,7 @@ mod anchor_wasm {
         let built = std::fs::metadata(&path).unwrap().modified().unwrap();
         for f in std::fs::read_dir(root.join(name).join("src")).unwrap() {
             let f = f.unwrap();
-            if !f.file_name().to_string_lossy().starts_with("test") {
+            if !TEST_FILES.contains(&f.file_name().to_string_lossy().as_ref()) {
                 assert!(f.metadata().unwrap().modified().unwrap() <= built, "stale {name}.wasm: rebuild");
             }
         }
@@ -299,17 +302,17 @@ impl T {
         escrow_with(&self.env, vec![&self.env, self.gate.address.clone()], vec![&self.env, self.owner.clone()])
     }
     /// The period id the vectors' contexts were made for.
-    fn vector_period(&self) -> u64 {
-        str_of(&self.v, &["periodId"]).parse().unwrap()
+    fn vector_period(&self) -> BytesN<32> {
+        BytesN::from_array(&self.env, &arr::<32>(str_of(&self.v, &["periodIdHex"])))
     }
     /// Opens the vectors' period (equipo 1, mask 15, control date 20261207) on milestone 0 of their escrow.
-    fn open(&self, cupos: u32) -> (u64, Address) {
+    fn open(&self, cupos: u32) -> (BytesN<32>, Address) {
         let escrow = self.good_escrow();
         let id = self.gate.open_period(&self.owner, &self.issuer, &1, &15, &20261207, &cupos, &escrow, &0);
         (id, escrow)
     }
     /// Opens the same kind of period on another escrow: another period id, another context.
-    fn open_other(&self, cupos: u32) -> (u64, Address) {
+    fn open_other(&self, cupos: u32) -> (BytesN<32>, Address) {
         let escrow = self.other_escrow();
         let id = self.gate.open_period(&self.owner, &self.issuer, &1, &15, &20261207, &cupos, &escrow, &0);
         (id, escrow)
@@ -766,12 +769,22 @@ fn open_period_fails_when_a_period_exists_for_that_escrow_and_milestone() {
     assert_eq!(second, period_id_by_hand(&t.env, str_of(&t.v, &["escrow"]), 1));
 }
 
-/// sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian), first 8 bytes big-endian.
-fn period_id_by_hand(env: &Env, escrow: &str, hito: u32) -> u64 {
+/// sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian), all 32 bytes.
+fn period_id_by_hand(env: &Env, escrow: &str, hito: u32) -> BytesN<32> {
     let mut b = Bytes::from_slice(env, escrow.as_bytes());
     b.extend_from_array(&hito.to_be_bytes());
     let d = env.crypto().sha256(&b).to_array();
-    u64::from_be_bytes(d[..8].try_into().unwrap())
+    BytesN::from_array(env, &d)
+}
+
+#[test]
+fn the_period_id_is_the_full_sha256_of_the_escrow_and_milestone() {
+    let t = setup();
+    t.env.mock_all_auths();
+    let (id, _) = t.open(3);
+    assert_ne!(id.to_array()[8..], [0u8; 24], "the id keeps only part of the digest");
+    assert_eq!(id, period_id_by_hand(&t.env, str_of(&t.v, &["escrow"]), 0));
+    assert_eq!(id, t.vector_period());
 }
 
 #[test]
@@ -783,7 +796,8 @@ fn two_periods_opened_for_different_escrows_get_different_ids_that_do_not_depend
         t.env.mock_all_auths();
         let e = &t.env;
         let other = escrow_at(e, &Address::from_str(e, OTHER), vec![e, t.gate.address.clone()], vec![e, t.owner.clone()]);
-        let open = |escrow: &Address| t.gate.open_period(&t.owner, &t.issuer, &1, &15, &20261207, &3, escrow, &0);
+        // Compared across environments, so as plain bytes.
+        let open = |escrow: &Address| t.gate.open_period(&t.owner, &t.issuer, &1, &15, &20261207, &3, escrow, &0).to_array();
         if first_vector {
             let a = open(&t.escrow);
             (a, open(&other))
@@ -797,9 +811,9 @@ fn two_periods_opened_for_different_escrows_get_different_ids_that_do_not_depend
     assert_eq!((a1, b1), (a2, b2), "ids depend on call order");
     assert_ne!(a1, b1);
     let t = setup();
-    assert_eq!(a1, t.vector_period());
-    assert_eq!(a1, period_id_by_hand(&t.env, str_of(&t.v, &["escrow"]), 0));
-    assert_eq!(b1, period_id_by_hand(&t.env, OTHER, 0));
+    assert_eq!(a1, t.vector_period().to_array());
+    assert_eq!(a1, period_id_by_hand(&t.env, str_of(&t.v, &["escrow"]), 0).to_array());
+    assert_eq!(b1, period_id_by_hand(&t.env, OTHER, 0).to_array());
 }
 
 #[test]
@@ -881,9 +895,11 @@ fn open_period_on_an_address_that_is_not_an_escrow_fails_with_not_an_escrow() {
 fn a_missing_period_is_reported() {
     let t = setup();
     let op = t.case("operator");
-    assert_eq!(t.gate.try_period(&7), Err(Ok(Error::NoPeriod)));
-    assert_eq!(t.gate.try_submit(&7, &op.proof, &op.nullifier), Err(Ok(Error::NoPeriod)));
-    assert_eq!(t.gate.try_approve(&7), Err(Ok(Error::NoPeriod)));
+    let missing = BytesN::from_array(&t.env, &[7u8; 32]);
+    assert_eq!(t.gate.try_period(&missing), Err(Ok(Error::NoPeriod)));
+    assert_eq!(t.gate.try_submit(&missing, &op.proof, &op.nullifier), Err(Ok(Error::NoPeriod)));
+    assert_eq!(t.gate.try_approve(&missing), Err(Ok(Error::NoPeriod)));
+    assert_eq!(t.gate.try_is_complete(&missing), Err(Ok(Error::NoPeriod)));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -965,7 +981,7 @@ fn the_built_crew_gate_wasm_fills_the_vectors_period_and_approves() {
     gate.issue(&issuer, &root_hex(&env, &v, "rootHex"), &receipt);
     assert!(anchor.anchored(&issuer, &receipt));
     let id = gate.open_period(&owner, &issuer, &1, &15, &20261207, &2, &escrow, &0);
-    assert_eq!(id, str_of(&v, &["periodId"]).parse::<u64>().unwrap());
+    assert_eq!(id, BytesN::from_array(&env, &arr::<32>(str_of(&v, &["periodIdHex"]))));
     let op = case(&env, &v, "operator");
     let mate = case(&env, &v, "crewmate");
     assert_eq!(gate.submit(&id, &op.proof, &op.nullifier), 1);
@@ -991,11 +1007,11 @@ fn period_context_and_gate_context_match_the_documented_byte_layout() {
     let addr = str_of(&t.v, &["crewGate"]);
     assert_eq!(addr.len(), 56);
 
-    // By hand: sha256(address ASCII || "period" || id as u64 big-endian), top byte zeroed.
+    // By hand: sha256(address ASCII || "period" || the 32 bytes of the id), top byte zeroed.
     let mut p = Bytes::from_slice(env, addr.as_bytes());
     p.extend_from_slice(b"period");
     let id = t.vector_period();
-    p.extend_from_array(&id.to_be_bytes());
+    p.extend_from_array(&id.to_array());
     let mut want: [u8; 32] = env.crypto().sha256(&p).to_array();
     want[0] = 0;
     let got = t.gate.period_context(&id);
@@ -1014,7 +1030,9 @@ fn period_context_and_gate_context_match_the_documented_byte_layout() {
     assert_eq!(got.to_array(), want);
     assert_eq!(got.to_array(), arr::<32>(str_of(&t.v, &["contextsHex", "gate"])));
 
-    assert_ne!(t.gate.period_context(&(id + 1)), t.gate.period_context(&id));
+    let mut next = id.to_array();
+    next[31] ^= 1;
+    assert_ne!(t.gate.period_context(&BytesN::from_array(env, &next)), t.gate.period_context(&id));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1035,7 +1053,7 @@ fn every_persistent_write_lives_at_least_1_000_000_ledgers() {
         assert!(s.instance().get_ttl() >= TTL, "instance");
         let keys = super::registry::keys(&t.env, &t.issuer, 1)
             .into_iter()
-            .chain(super::period::keys(&t.env, id, &op.nullifier));
+            .chain(super::period::keys(&t.env, &id, &op.nullifier));
         let mut n = 0;
         for k in keys {
             assert!(s.persistent().has(&k), "entry {n} missing");
@@ -1063,3 +1081,9 @@ fn submit_cost_is_reported() {
 
 #[path = "test_review.rs"]
 mod review;
+
+#[path = "test_second_set.rs"]
+mod second_set;
+
+#[path = "test_third_set.rs"]
+mod third_set;

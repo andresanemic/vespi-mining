@@ -41,7 +41,7 @@ pub struct EvilEscrow;
 
 #[contractimpl]
 impl EvilEscrow {
-    pub fn arm(env: Env, escrow: Escrow, gate: Address, victim: Address, period: u64) {
+    pub fn arm(env: Env, escrow: Escrow, gate: Address, victim: Address, period: BytesN<32>) {
         let s = env.storage().instance();
         s.set(&symbol_short!("e"), &escrow);
         s.set(&symbol_short!("g"), &gate);
@@ -55,7 +55,7 @@ impl EvilEscrow {
             let r = env.try_invoke_contract::<Val, soroban_sdk::Error>(
                 &gate,
                 &Symbol::new(&env, "period_context"),
-                vec![&env, 1u64.into_val(&env)],
+                vec![&env, BytesN::from_array(&env, &[1u8; 32]).into_val(&env)],
             );
             s.set(&symbol_short!("re_get"), &r.is_ok());
             if let Some(victim) = s.get::<_, Address>(&symbol_short!("v")) {
@@ -70,7 +70,7 @@ impl EvilEscrow {
         let s = env.storage().instance();
         let gate: Address = s.get(&symbol_short!("g")).unwrap();
         let victim: Address = s.get(&symbol_short!("v")).unwrap();
-        let period: u64 = s.get(&symbol_short!("p")).unwrap();
+        let period: BytesN<32> = s.get(&symbol_short!("p")).unwrap();
         let re = env.try_invoke_contract::<Val, soroban_sdk::Error>(
             &gate,
             &Symbol::new(&env, "approve"),
@@ -309,9 +309,9 @@ fn r2_a_hostile_escrow_cannot_reenter_nor_spend_crew_gate_authority() {
     let op = t.case("operator");
     assert_eq!(t.gate.try_submit(&own, &op.proof, &op.nullifier), Err(Ok(Error::InvalidProof)));
     e.as_contract(&t.gate.address, || {
-        let mut p: Period = e.storage().persistent().get(&DataKey::Period(own)).unwrap();
+        let mut p: Period = e.storage().persistent().get(&DataKey::Period(own.clone())).unwrap();
         p.count = 1;
-        e.storage().persistent().set(&DataKey::Period(own), &p);
+        e.storage().persistent().set(&DataKey::Period(own.clone()), &p);
     });
 
     e.set_auths(&[]);
@@ -342,12 +342,12 @@ fn r2_a_fake_escrow_opens_periods_without_limit_but_does_not_block_a_real_one() 
     let attacker = Address::generate(e);
     let before = persistent_entries(e, &t.gate.address);
     let mut ids = std::vec::Vec::new();
-    for _ in 0..5u64 {
+    for _ in 0..5 {
         let evil = e.register(EvilEscrow, ());
         let lie = escrow_value(e, vec![e, t.gate.address.clone()], vec![e, attacker.clone()]);
         // Not armed with a gate: get_escrow just lies.
         e.as_contract(&evil, || e.storage().instance().set(&symbol_short!("e"), &lie));
-        ids.push(t.gate.open_period(&attacker, &attacker, &1, &15, &20261207, &1, &evil, &0));
+        ids.push(t.gate.open_period(&attacker, &attacker, &1, &15, &20261207, &1, &evil, &0).to_array());
     }
     ids.sort();
     ids.dedup();
@@ -400,9 +400,9 @@ fn r2_the_counter_does_not_wrap() {
     let (id, _) = t.open(2);
     let e = &t.env;
     e.as_contract(&t.gate.address, || {
-        let mut p: Period = e.storage().persistent().get(&DataKey::Period(id)).unwrap();
+        let mut p: Period = e.storage().persistent().get(&DataKey::Period(id.clone())).unwrap();
         p.count = u32::MAX;
-        e.storage().persistent().set(&DataKey::Period(id), &p);
+        e.storage().persistent().set(&DataKey::Period(id.clone()), &p);
     });
     let op = t.case("operator");
     let r = t.gate.try_submit(&id, &op.proof, &op.nullifier);
@@ -572,7 +572,7 @@ fn r2_the_constructor_cannot_be_called_again() {
             assert!(r.is_err(), "{name} was callable");
         }
         // Control: the same route reaches a function that exists.
-        let ok = env.try_invoke_contract::<BytesN<32>, soroban_sdk::Error>(&id, &Symbol::new(&env, "period_context"), vec![&env, 1u64.into_val(&env)]);
+        let ok = env.try_invoke_contract::<BytesN<32>, soroban_sdk::Error>(&id, &Symbol::new(&env, "period_context"), vec![&env, BytesN::from_array(&env, &[1u8; 32]).into_val(&env)]);
         assert!(ok.is_ok(), "control");
         // The original key is still the one in use: the vector proof counts.
         let issuer = Address::generate(&env);
@@ -746,8 +746,8 @@ fn r2_entries_are_not_extended_by_reads_and_die_after_the_ttl() {
 fn r2_contexts_are_field_elements_and_do_not_collide_across_domains() {
     let t = setup();
     let e = &t.env;
-    for id in [0u64, 1, 2, 255, 256, u64::MAX] {
-        let c = t.gate.period_context(&id);
+    for id in [[0u8; 32], [1u8; 32], [0xffu8; 32]] {
+        let c = t.gate.period_context(&BytesN::from_array(e, &id));
         assert_eq!(c.to_array()[0], 0);
         assert!(verifier::is_canonical(&c));
     }
@@ -760,6 +760,6 @@ fn r2_contexts_are_field_elements_and_do_not_collide_across_domains() {
     let mut shaped = std::vec::Vec::new();
     shaped.extend_from_slice(b"XX");
     let s = String::from_str(e, "XX");
-    assert_ne!(t.gate.gate_context(&s, &1), t.gate.period_context(&1));
+    assert_ne!(t.gate.gate_context(&s, &1), t.gate.period_context(&BytesN::from_array(e, &[1u8; 32])));
     let _ = shaped;
 }
