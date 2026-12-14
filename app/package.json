@@ -1,0 +1,44 @@
+{
+  "name": "vespi-mining",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test:lab": "node --test \"src/lib/**/*.test.ts\" \"src/app/api/**/*.test.ts\" \"../scripts/sweep.test.mjs\"",
+    "test:testnet": "node --test ../scripts/chain/testnet.test.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "gsap": "3.15.0",
+    "next": "16.4.6",
+    "pdf-lib": "1.17.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "docx": "^9.5.1",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "playwright": "1.63.0",
+    "sharp": "0.35.5",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  },
+  "browserslist": [
+    "chrome >= 109",
+    "edge >= 109",
+    "firefox >= 102",
+    "safari >= 15.4",
+    "ios_saf >= 15.4"
+  ]
+}

@@ -1,0 +1,1109 @@
+/* Vespi Minería V2. Solo tokens de /app (--bg --ink --muted --panel --raised --line --line-hover --action
+   --action-ink --system --green --error --display --body --mono); ningún color ni familia propia.
+   Tarjeta sobre el arte de faena, como el acceso de /app (shell.css .v-acceso). */
+
+.m2 { --m2-radio: 16px; }
+.m2 :is(a, button, summary, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
+
+/* Foco según la entrada. Portado de src/app/virus/virus.css:5: con puntero no hay anillo; con teclado sí. */
+/* Los títulos que reciben el foco al cambiar de sección no son controles: sin anillo, como #mobile-heading en /app. */
+.m2[data-input="pointer"] :focus, .m2 [tabindex="-1"]:focus, .m2-hoja h2[tabindex="-1"]:focus { outline: none; } .m2[data-input="keyboard"] :focus-visible:not([tabindex="-1"]), .m2-hoja :focus-visible:not([tabindex="-1"]) { outline: 3px solid var(--system); outline-offset: 3px; }
+
+/* La ventana es la de /app (organic-ui.css: .v-app sobre el arte, .v-main como hoja). El contenido va en una
+   columna de lectura; el arte de faena entra por --app-garden, sin una tarjeta propia encima. */
+.m2-tarjeta { display: grid; align-content: start; gap: 22px; width: min(100%, 46rem); min-width: 0; margin-inline: auto; overflow-wrap: break-word; }
+.m2-tarjeta > * { min-width: 0; }
+@media (max-width: 900px) { .m2-tarjeta { gap: 18px; } }
+@media (min-width: 901px) {
+  .m2-publica { grid-template-columns: minmax(0, 1fr); }
+  .m2-publica .v-main { grid-column: 1 / -1; }
+}
+/* Banda de arte en la cabecera de una sección (forma de .v-portada en shell.css:157-180). */
+
+/* Marca y píldora. */
+.m2-marca .contributions-wordmark { white-space: nowrap; }
+.m2-lateral nav { gap: 4px; }
+.m2-pildora { position: relative; }
+.m2-pildora > summary {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--line-hover); border-radius: 999px;
+  background: var(--bg); color: var(--ink);
+  font: 600 .82rem/1 var(--body); list-style: none; cursor: pointer; white-space: nowrap;
+}
+.m2-pildora > summary::-webkit-details-marker { display: none; }
+.m2-pildora > summary::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--system); }
+.m2-pildora[open] > summary svg { rotate: .5turn; }
+.m2-pildora-menu {
+  position: absolute; inset: calc(100% + 8px) 0 auto auto; z-index: 20;
+  display: grid; gap: 6px; width: min(18rem, calc(100vw - 32px)); padding: 12px;
+  border: 1px solid var(--line-hover); border-radius: 14px; background: var(--panel);
+  box-shadow: 0 20px 50px -20px #000a;
+}
+.m2-pildora-grupo { margin: 6px 0 0; font: 500 .82rem/1.2 var(--body); color: var(--muted); }
+.m2-pildora-menu [role="group"] { display: grid; gap: 4px; }
+.m2-pildora-menu button {
+  display: flex; align-items: center; min-height: 44px; padding: 0 12px;
+  border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink);
+  font: 600 .95rem/1.2 var(--body); text-align: start; cursor: pointer;
+}
+.m2-pildora-menu button:hover { background: var(--raised); }
+.m2-pildora-menu button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--action) 48%, var(--line)); background: color-mix(in srgb, var(--action) 14%, var(--panel)); }
+.m2-pildora-menu button:disabled { opacity: .55; cursor: not-allowed; }
+.m2-pildora-reiniciar { margin-block-start: 4px; border-block-start: 1px solid var(--line) !important; border-radius: 0 0 10px 10px !important; color: var(--muted) !important; }
+.m2-preferencias .v-preferencias-panel { z-index: 20; }
+
+/* Tipografía de las secciones. */
+.m2-titulo { display: grid; gap: 6px; }
+.m2-tarjeta h1 { margin: 0; font: 750 clamp(1.9rem, 5vw, 2.75rem)/1.05 var(--display); letter-spacing: -.04em; text-wrap: balance; }
+.m2-tarjeta h2 { margin: 0; font: 700 1.3rem/1.2 var(--display); letter-spacing: -.02em; }
+.m2-tarjeta h3 { margin: 0; font: 650 1rem/1.3 var(--body); }
+.m2-tarjeta p { margin: 0; max-width: 62ch; }
+.m2-entrada { color: var(--muted); }
+/* Sin sobrelíneas en mayúsculas (Aire 4): una línea de apoyo va en texto chico y gris. */
+.m2-sobrelinea { margin: 0; color: var(--muted); font: 500 .85rem/1.3 var(--body); }
+.m2-nota { color: var(--muted); font-size: .9rem; }
+.m2-error { color: var(--error); font-size: .9rem; font-weight: 600; }
+.m2-seccion { display: grid; gap: 12px; }
+.m2-seccion-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+
+/* Botones. .mobile-action viene de /app (mobile.css). */
+.m2 .mobile-action { border-radius: 12px; }
+.m2-secundario {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; width: 100%; padding: .55rem .85rem;
+  border: 1px solid var(--line-hover); border-radius: 12px; background: var(--bg); color: var(--ink);
+  font: 650 1rem/1.2 var(--body); cursor: pointer;
+}
+.m2-secundario:hover { background: var(--raised); text-decoration: none; }
+.m2-texto {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start;
+  min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--system);
+  font: 600 .95rem/1.2 var(--body); text-decoration: underline; text-underline-offset: .2em; cursor: pointer;
+}
+.m2-icono {
+  display: grid; place-items: center; width: 44px; height: 44px; flex: none;
+  border: 1px solid var(--line-hover); border-radius: 12px; background: var(--bg); color: var(--ink); cursor: pointer;
+}
+.m2-acciones { display: grid; gap: 8px; }
+@media (min-width: 560px) { .m2-acciones { grid-auto-flow: column; justify-content: start; } .m2-acciones .mobile-action, .m2-acciones .m2-secundario { width: auto; min-width: 12rem; } }
+button:disabled { cursor: not-allowed; }
+.m2 .mobile-action:disabled { opacity: .55; }
+
+/* Formularios. */
+.m2-formulario { display: grid; gap: 14px; }
+.m2-campo { display: grid; gap: 6px; }
+.m2-campo label, .m2-campo legend { font-weight: 650; }
+.m2-campo :is(input, select, textarea) {
+  width: 100%; min-height: 48px; padding: 10px 12px;
+  border: 1px solid var(--line-hover); border-radius: 12px; background: var(--bg); color: var(--ink);
+  font: 400 1rem/1.4 var(--body);
+}
+.m2-campo textarea { min-height: 96px; resize: vertical; }
+.m2-campo [aria-invalid="true"] { border-color: var(--error); }
+.m2-codigo { font: 600 1.4rem/1 var(--mono) !important; letter-spacing: .35em; }
+
+/* Filas y listas. */
+.m2-ruta { margin: 0; padding: 0; list-style: none; }
+
+/* Visibilidad: segmentado con radios nativos. */
+.m2-segmentado { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; border: 1px solid var(--line-hover); border-radius: 12px; background: var(--bg); }
+.m2-segmentado label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 12px; border-radius: 9px; color: var(--muted); font-size: .88rem; font-weight: 600; text-align: center; cursor: pointer; }
+.m2-segmentado input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.m2-segmentado label[data-activo] { background: color-mix(in srgb, var(--action) 18%, var(--panel)); color: var(--ink); }
+.m2[data-input="keyboard"] .m2-segmentado label:has(input:focus-visible) { outline: 3px solid var(--system); outline-offset: 2px; }
+
+/* Accesos redondos del Inicio. */
+
+/* «Todas las secciones». */
+
+/* Etiquetas de estado: el texto lleva el estado; el color solo acompaña. */
+.m2-etiqueta { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 3px 9px; border: 1px solid var(--line-hover); border-radius: 999px; font: 600 .78rem/1.3 var(--body); white-space: nowrap; }
+.m2-etiqueta::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.m2-etiqueta[data-tono="ok"]::before { background: var(--green); }
+.m2-etiqueta[data-tono="medio"]::before { background: var(--action); }
+.m2-etiqueta[data-tono="alerta"] { border-color: color-mix(in srgb, var(--error) 50%, var(--line)); }
+.m2-etiqueta[data-tono="alerta"]::before { background: var(--error); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 9px; }
+
+/* Hoja de ruta. */
+
+/* Hoja (diálogo). */
+.m2-hoja {
+  width: min(100% - 24px, 40rem); max-height: min(100% - 24px, 52rem); margin: auto; padding: 0;
+  border: 1px solid var(--line-hover); border-radius: 20px; background: var(--panel); color: var(--ink);
+  box-shadow: 0 30px 90px -30px #000c; overflow: auto; overscroll-behavior: contain;
+}
+.m2-hoja[data-ancho="amplio"] { width: min(100% - 24px, 56rem); }
+.m2-hoja::backdrop { background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(3px); }
+.m2-hoja-cuerpo { display: grid; gap: 16px; padding: 0 clamp(16px, 4vw, 28px) clamp(20px, 4vw, 28px); }
+.m2-hoja-cuerpo p { margin: 0; max-width: 62ch; }
+/* La cabecera fija queda sobre todo lo que se desplaza por debajo: los nodos de la línea de firmas llevan su propio
+   orden de apilado y pasaban por encima del título. */
+.m2-hoja-cabecera { position: sticky; inset-block-start: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-inline: calc(-1 * clamp(16px, 4vw, 28px)); padding: 14px clamp(16px, 4vw, 28px) 10px; background: var(--panel); border-block-end: 1px solid var(--line); }
+.m2-hoja-cabecera h2 { margin: 0; font: 700 1.3rem/1.2 var(--display); letter-spacing: -.02em; }
+@media (max-width: 900px) {
+  /* En el teléfono toda hoja ocupa el ancho, también la ancha (la regla de [data-ancho] ganaba y dejaba 24 px a la derecha). */
+  /* La hoja flota sobre el marco, como la ventana de /app: separada de los bordes y redondeada también abajo. */
+  .m2-hoja, .m2-hoja[data-ancho="amplio"] { width: calc(100% - 18px); max-width: calc(100% - 18px); max-height: calc(100svh - 44px);
+    margin: auto 9px max(9px, env(safe-area-inset-bottom)); border-radius: 22px; padding-block-end: 0; overscroll-behavior: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* El ritmo de entrada de /app (--v-enter). */
+  .m2-hoja[data-animar][open] { animation: m2-entrar 320ms cubic-bezier(.22, 1, .36, 1); }
+}
+@keyframes m2-entrar { from { opacity: 0; translate: 0 22px; } }
+
+/* Datos en pares. */
+
+/* Certificado e historial de firmas. Conector vertical con parada: portado de
+   un prototipo propio (.leg::before como tramo, ::after como parada). */
+.m2-estado-firma { color: var(--ink) !important; font-weight: 650; }
+.m2-devuelta { margin-block-start: 4px !important; padding: 8px 10px; border-inline-start: 3px solid var(--error); background: color-mix(in srgb, var(--error) 8%, transparent); font-size: .88rem; }
+.m2-vacio { display: grid; gap: 8px; padding: 16px; border: 1px dashed var(--line-hover); border-radius: 14px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Fila de estado: la marca cambia de forma (círculo, triángulo, check), no solo de color. */
+
+/* Revisar antes de firmar. */
+.m2-consecuencia { margin: 0; }
+.m2-consecuencia dt { color: var(--muted); font-size: .85rem; font-weight: 600; }
+.m2-consecuencia dd { margin: 4px 0 0; }
+.m2-consecuencia blockquote { margin: 0; padding: 12px 14px; border-inline-start: 3px solid var(--action); border-radius: 0 10px 10px 0; background: var(--bg); font: 600 1.05rem/1.45 var(--body); }
+.m2-sobre summary { min-height: 44px; display: flex; align-items: center; color: var(--system); font-weight: 600; cursor: pointer; }
+.m2-sobre p { color: var(--muted); }
+.m2-boton-firma { min-height: 48px; }
+@media (prefers-reduced-motion: no-preference) {
+  .m2 .m2-boton-firma[aria-busy="true"]::after, .m2-hoja .m2-boton-firma[aria-busy="true"]::after {
+    content: ""; width: 18px; height: 18px; margin-inline-start: 10px;
+    border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%;
+    animation: v-anillo 800ms linear infinite;
+  }
+}
+
+/* Autorización como tarjeta de billetera. Portado de V1/lab.css:235-283: mismos valores de
+   tinta sobre papel oscuro que .v-portada de /app (#F5E2C4 sobre #24211E), en los dos temas. */
+
+/* Hoja de ruta sobre el conector de firmas. */
+
+/* Documento del grupo. */
+.m2-documento { display: grid; gap: 14px; padding: clamp(14px, 3vw, 20px); border: 1px solid var(--line); border-radius: var(--m2-radio); background: var(--bg); }
+.m2-documento-cabecera { display: grid; gap: 4px; }
+.m2-confirmar { display: grid; gap: 6px; }
+.m2-pestanas { display: inline-flex; gap: 4px; justify-self: start; padding: 3px; border: 1px solid var(--line-hover); border-radius: 12px; }
+.m2-pestanas button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: 600 .9rem/1 var(--body); cursor: pointer; }
+.m2-pestanas button[aria-selected="true"] { background: color-mix(in srgb, var(--action) 18%, var(--panel)); color: var(--ink); }
+.m2-visor { display: grid; gap: 10px; }
+.m2-visor :is(.m2-visor-pdf, .m2-visor-word) { width: 100%; height: min(70svh, 44rem); border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.m2-solo-movil { display: none; }
+@media (max-width: 900px) {
+  .m2-visor-pdf { display: none; }
+  .m2-solo-escritorio { display: none; }
+  .m2-solo-movil { display: inline; }
+  .m2-visor-word { height: 60svh; }
+}
+.m2-lectura { display: grid; gap: 6px; }
+.m2-barra { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.m2-barra > span { display: block; height: 100%; background: var(--action); }
+.m2-faltan summary { min-height: 44px; display: flex; align-items: center; color: var(--system); font-weight: 600; cursor: pointer; }
+.m2-faltan ul, .m2-lista-simple { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: 4px; }
+.m2-archivo { display: grid; gap: 4px; padding: 12px; border: 1px dashed var(--line-hover); border-radius: 12px; }
+
+/* Índice de cumplimiento. Anillo */
+
+/* Reconocimientos. */
+.m2-cartas { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.m2-cartas blockquote { margin: 0; padding: 12px 14px; border-inline-start: 3px solid var(--green); background: var(--bg); border-radius: 0 10px 10px 0; }
+
+/* Ficha de persona. */
+/* «Quién soy»: rótulo pequeño sobre su dato, en dos columnas cuando caben, agrupado con aire y sin líneas (Aire 1 a 3). */
+.m2-ficha { display: grid; gap: 22px 28px; margin: 0; }
+@media (min-width: 560px) { .m2-ficha { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.m2-campo-ficha { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.m2-campo-ficha dt { color: var(--muted); font-size: .85rem; font-weight: 500; }
+.m2-campo-ficha-ve { margin-top: 2px; font-size: .82rem; }
+.m2-campo-ficha-ve .m2-segmentado { margin-top: 6px; }
+.m2-plegable .m2-ficha { margin-top: 8px; }
+.m2-campo-ficha dd { margin: 0; }
+/* El plegable se lee como una acción de texto, con su flecha: no como un título sin nada debajo. */
+.m2-plegable summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--system); font: 600 .95rem/1.2 var(--body); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; list-style: none; }
+.m2-plegable summary::-webkit-details-marker { display: none; }
+.m2-plegable summary::after { content: ""; width: 7px; height: 7px; border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: rotate(-45deg); transition: transform 200ms var(--organic-ease, ease); }
+.m2-plegable[open] summary::after { transform: rotate(45deg); }
+/* Todo desplegable lleva el chevrón de la app, el de .m2-plegable, y no el triángulo nativo.
+   En Safari el triángulo es::-webkit-details-marker y se ve aunque el resumen no sea list-item. */
+.m2 :is(.v-recibo-historia, .m2-sobre, .m2-faltan) > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+.m2 :is(.v-recibo-historia, .m2-sobre, .m2-faltan) > summary::-webkit-details-marker { display: none; }
+.m2 :is(.v-recibo-historia, .m2-sobre, .m2-faltan) > summary::after { content: ""; flex: none; width: 7px; height: 7px; border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: rotate(-45deg); transition: transform 200ms var(--organic-ease, ease); }
+.m2 :is(.v-recibo-historia, .m2-sobre, .m2-faltan)[open] > summary::after { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .m2 :is(.v-recibo-historia, .m2-sobre, .m2-faltan, .m2-plegable) summary::after { transition: none; } }
+
+/* Necesidades. */
+.m2-interesado { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 16px; }
+.m2-interesado-texto { display: grid; gap: 3px; margin: 0; }
+.m2-interesado-texto small { color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.m2-interesado .m2-texto { min-height: 44px; margin: 0; white-space: nowrap; }
+.m2-necesidad-texto { margin: 0; font-size: 1.05rem; line-height: 1.5; }
+.m2-acuerdo { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line-hover); border-radius: 12px; }
+.m2-resumen-errores { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--error); border-radius: 12px; }
+.m2-resumen-errores ul { margin: 0; padding-inline-start: 1.1rem; }
+
+/* Filtros compactos: dos o tres por fila, también a 320 px. */
+.m2-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 8px 10px; }
+.m2-filtros .m2-campo { gap: 4px; }
+.m2-filtros .m2-campo > span { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.m2-filtros select { min-height: 44px; padding-block: 6px; }
+.m2-tarjeta .m2-vacio, .m2-hoja .m2-vacio { max-width: none; }
+
+/* Mensajes, desvíos y documentos con su lectura: una tarjeta por elemento. */
+/* Un mensaje, un desvío o un anuncio es una fila de la app con más cuerpo: toma su superficie de.v-fila. */
+.m2-mensaje { display: grid; gap: 10px; padding: 16px 18px; }
+.m2-mensaje-titulo { display: grid; gap: 4px; margin: 0; }
+.m2-mensaje-titulo small { color: var(--muted); font-size: .88rem; }
+.m2-mensaje .m2-campo { grid-template-columns: auto minmax(0, 12rem); align-items: center; justify-content: start; gap: 10px; }
+.m2-mensaje .m2-campo > span { color: var(--muted); font-size: .85rem; font-weight: 600; }
+.m2-respuesta { padding: 8px 10px; border-inline-start: 3px solid var(--system); background: var(--panel); border-radius: 0 8px 8px 0; }
+.m2-cita { margin: 0; padding: 10px 12px; border-inline-start: 3px solid var(--line-hover); color: var(--muted); }
+
+/* La forma de /app, sin piezas propias encima. */
+.m2 .v-portada h1 { margin: 0; font: 750 clamp(1.9rem, 3.6vw, 3rem)/1.05 var(--display); letter-spacing: -.04em; overflow-wrap: anywhere; }
+.m2-tarjeta { gap: 28px; }
+.m2-tarjeta > .v-filas, .m2-tarjeta > .v-bloque { margin: 0; }
+.m2 .m2-fila-boton { width: 100%; border: 0; background: transparent; font: inherit; text-align: start; cursor: pointer; }
+.m2 .v-fila-etiquetas { display: flex; gap: 6px; }
+.m2 .v-pill[data-turno="alerta"] { background: color-mix(in srgb, var(--error) 10%, var(--panel)); color: var(--ink); }
+.m2-lectura-fila { padding: 0 17px 16px; }
+@media (max-width: 560px) { .m2-lectura-fila { padding-inline: 14px; } }
+.m2-corto { display: none; }
+/* En la barra inferior siempre va la etiqueta corta: «Autorizaciones» no cabía. */
+.m2-tabs .m2-largo { display: none; }
+.m2-tabs .m2-corto { display: inline; }
+/* Certificado sobre las clases del recibo de /app. */
+.m2 .v-recibo-columnas { gap: 16px; }
+.m2-frase { margin: 0; font: 500 clamp(1.1rem, 2vw, 1.35rem)/1.45 var(--body); text-wrap: pretty; }
+.m2-estado-firma { margin: 12px 0 0; color: var(--muted); font-weight: 600; }
+.m2 .v-recibo-transacciones .v-recibo-nodo { display: grid; place-items: center; height: 26px; border: 1px solid var(--line-hover); border-radius: 50%; background: var(--panel); color: var(--system); font: 600 .68rem/1 var(--mono); position: relative; }
+.m2 .v-recibo-transacciones li[data-estado="firmado"] .v-recibo-nodo { background: var(--system); color: var(--bg); border-color: transparent; }
+.m2 .v-recibo-transacciones li[data-estado="actual"] .v-recibo-nodo { border-color: var(--action); color: var(--ink); }
+.m2 .v-recibo-paso { display: grid; gap: 2px; }
+.m2 .v-recibo-paso small { color: var(--muted); font-size: .85rem; }
+.m2 .v-recibo-paso .m2-devuelta { color: var(--ink); }
+.m2 .v-recibo-transacciones li:is([data-estado="pendiente"], [data-estado="actual"]) .v-recibo-nodo { background: var(--panel); color: var(--system); border-color: var(--line-hover); }
+.m2-sello { display: flex; align-items: center; gap: .65rem; margin: 0 0 14px; font-weight: 650; }
+.m2 .v-recibo-aporte .v-cera.v-cera-recibo { width: 28px; height: 28px; }
+.m2-publica .v-pill { justify-self: start; }
+
+/* Registro de firmas: el tramo une una firma con la siguiente y termina en la última. */
+.m2 .m2-acciones .mobile-text-action { width: auto; justify-self: start; }
+.m2-hoja .v-recibo-lectura { gap: 16px; }
+
+/* Perfil: aire entre secciones, una cifra con su anillo al lado y cuatro datos en
+   grilla sin divisores; nada que deje una columna vacía. */
+.m2-tarjeta { gap: clamp(32px, 4vw, 44px); }
+.m2-indice-cuerpo { display: grid; gap: 20px; align-items: center; padding: clamp(18px, 3vw, 24px); border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
+@media (min-width: 560px) { .m2-indice-cuerpo { grid-template-columns: auto minmax(0, 1fr); gap: 28px; } }
+.m2-indice-cifra { position: relative; display: grid; place-items: center; justify-self: start; }
+.m2-indice-cifra > p { position: absolute; display: grid; justify-items: center; gap: 2px; margin: 0; line-height: 1; }
+.m2-indice-cifra span { color: var(--muted); font-size: .7rem; }
+.m2-cifra { font: 750 1.6rem/1 var(--display); letter-spacing: -.03em; }
+.m2-anillo { display: block; transform: rotate(-90deg); }
+.m2-anillo-pista { fill: none; stroke: var(--line); stroke-width: 4; }
+.m2-anillo-avance { fill: none; stroke: var(--action); stroke-width: 4; stroke-linecap: round; }
+.m2-componentes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; margin: 0; }
+.m2-componentes > div { display: grid; gap: 4px; align-content: start; }
+.m2-componentes dt { color: var(--muted); font-size: .85rem; line-height: 1.35; }
+.m2-componentes dd { margin: 0; color: var(--muted); font-size: .85rem; }
+.m2-componentes dd strong { color: var(--ink); font: 700 1.35rem/1 var(--display); }
+.m2-handicap { margin: 0; color: var(--muted); }
+.m2-handicap strong { color: var(--ink); }
+/* Una habilidad bloqueada se distingue por su píldora y su nota, no bajando la opacidad: así el texto conserva el
+   contraste AA (lo encontró axe en el Perfil). */
+.m2-bloqueada .v-fila-texto strong { font-weight: 500; }
+.m2-cartas-bloque { display: grid; gap: 10px; margin-block-start: 8px; }
+.m2-fila-casilla { cursor: pointer; }
+/* La casilla con la forma del resto de la app: esquinas suaves y un visto de trazo redondeado, no la casilla del
+   sistema. No es un círculo. */
+.m2-fila-casilla input { appearance: none; -webkit-appearance: none; flex: none; display: grid; place-content: center; width: 26px; height: 26px; margin: 0;
+  border: 1.5px solid var(--line-hover); border-radius: 9px; background: var(--panel); cursor: pointer;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out; }
+.m2-fila-casilla input::after { content: ""; width: 12px; height: 7px; margin-top: -3px; border: solid var(--ink); border-width: 0 0 2.4px 2.4px; border-radius: 1.5px;
+  rotate: -45deg; scale: 0; transition: scale 160ms cubic-bezier(.2, .8, .2, 1); }
+.m2-fila-casilla input:checked { border-color: var(--action); background: var(--action); }
+.m2-fila-casilla input:checked::after { scale: 1; }
+.m2-fila-casilla input:focus-visible { outline: 2px solid var(--system); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .m2-fila-casilla input, .m2-fila-casilla input::after { transition: none; } }
+.m2 .v-bloque { gap: 16px; }
+
+/* Índice: anillo y título en la misma fila; los cuatro datos debajo, en 2 columnas o en 4 en escritorio. */
+.m2-indice-cuerpo { grid-template-columns: minmax(0, 1fr) !important; gap: 20px; }
+.m2-indice-cabecera { display: flex; align-items: center; gap: 16px; }
+.m2-indice-cabecera h2 { margin: 0; font: 700 1.3rem/1.2 var(--display); letter-spacing: -.02em; }
+.m2-indice-cabecera .m2-nota { margin: 2px 0 0; }
+.m2-indice-cifra .m2-cifra { position: absolute; font-size: 1.25rem; }
+@media (min-width: 900px) { .m2-componentes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Una voz para las cifras: IBM Plex con números tabulares; Fraunces solo en títulos. */
+.m2 :is(.m2-cifra, .m2-dato-cifra strong, .v-cuenta, .m2-componentes dd strong) { font-family: var(--body); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.m2-indice-cifra .m2-cifra { font-size: 1.15rem; }
+/* Tarjeta de componentes que avanza sola. */
+.m2-carrusel { display: grid; gap: 12px; }
+.m2-carrusel-ventana { overflow: hidden; }
+.m2-carrusel-pista { display: flex; margin: 0; padding: 0; list-style: none; transition: transform 560ms var(--organic-ease, cubic-bezier(.16,1,.3,1)); }
+.m2-carrusel-pista > li { flex: 0 0 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 0; }
+.m2-dato-rotulo { color: var(--muted); font-size: .95rem; }
+.m2-dato-cifra { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.m2-dato-cifra strong { color: var(--ink); font-size: 1.5rem; }
+@media (prefers-reduced-motion: reduce) { .m2-carrusel-pista { transition: none; } }
+.m2-carrusel-controles { display: flex; align-items: center; justify-content: space-between; }
+.m2-puntos { display: flex; gap: 0; }
+.m2-puntos button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; }
+.m2-puntos button span { width: 8px; height: 8px; border-radius: 50%; background: var(--line-hover); transition: width 200ms ease; }
+.m2-puntos button[aria-pressed="true"] span { width: 20px; border-radius: 4px; background: var(--action); }
+.m2-pausa { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
+.m2-pausa:hover { background: var(--raised); color: var(--ink); }
+/* Certificado: una columna; la línea de firmas de /app con detalle a pedido. */
+.m2-certificado { display: grid; gap: 20px; }
+.m2-linea-firmas { margin: 4px 0 0; }
+.m2-linea-firmas li { list-style: none; }
+.m2-paso { display: grid; justify-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.m2-paso:hover .v-paso-texto strong { text-decoration: underline; text-underline-offset: .2em; }
+.m2-ventana { inset: auto; margin: 0; padding: 12px 14px; border: 1px solid var(--line-hover); border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: 0 16px 40px -16px #000a; display: none; gap: 4px; font-size: .9rem; }
+.m2-ventana:popover-open { display: grid; position: fixed; }
+.m2-ventana span, .m2-ventana time { color: var(--muted); }
+.m2-certificado-pie { display: grid; gap: 4px; justify-items: start; }
+.m2-certificado-pie .mobile-text-action { width: auto; padding-inline: 0; }
+
+/* Movimiento con las curvas de /app (organic-ui.css: --organic-ease, --v-enter). Solo responde a la persona,
+   salvo la tarjeta del índice; todo se apaga con prefers-reduced-motion. */
+.m2-carrusel-pista > li { transition: opacity 400ms var(--organic-ease, ease); }
+.m2-carrusel-pista > li[aria-hidden="true"] { opacity: .25; }
+.m2-puntos button span { transition: width 320ms var(--organic-ease, ease), background-color 200ms ease; }
+.m2-paso .v-nodo { transition: transform 220ms var(--organic-ease, ease), box-shadow 220ms var(--organic-ease, ease); }
+@media (hover: hover) and (pointer: fine) {
+  .m2-paso:hover .v-nodo { transform: translateY(-2px); box-shadow: 0 6px 14px -8px #0008; }
+  .m2-pausa, .m2 .m2-fila-boton, .m2 .v-fila-enlace { transition: background-color 200ms ease, color 200ms ease; }
+  .m2 .v-fila-enlace:hover .v-chevron { transform: translateX(3px); }
+}
+.m2-ventana { opacity: 0; translate: 0 -4px; transition: opacity 180ms ease, translate 220ms var(--organic-ease, ease), display 220ms allow-discrete, overlay 220ms allow-discrete; }
+.m2-ventana:popover-open { opacity: 1; translate: 0 0; }
+@starting-style { .m2-ventana:popover-open { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .m2-ventana, .m2-carrusel-pista > li, .m2-puntos button span, .m2-paso .v-nodo { transition: none; }
+  .m2-paso:hover .v-nodo { transform: none; }
+}
+
+.m2 .m2-certificado { gap: 20px; }
+.m2-certificado-pie { display: flex !important; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-block-start: 8px; border-block-start: 1px solid var(--line); }
+.m2-certificado-pie .mobile-text-action, .m2-certificado-pie summary { min-height: 44px; padding: 0; color: var(--system); font: 600 .9rem/1.2 var(--body); }
+.m2-certificado-pie details[open] { flex-basis: 100%; }
+.m2 .m2-acciones .mobile-text-action { font-size: .95rem; padding-inline: 12px; }
+.m2-hoja .v-recibo-columnas.m2-certificado, .m2 .v-recibo-columnas.m2-certificado { grid-template-columns: minmax(0, 1fr) !important; }
+.m2-certificado-pie .v-recibo-historia { width: auto; }
+.m2-lectura { gap: 8px; }
+.m2-lectura-cifra { margin: 0; color: var(--muted); font-size: .9rem; }
+.m2-lectura-cifra strong { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.m2-barra { height: 4px; }
+.m2-faltan summary { min-height: 44px; font-size: .9rem; }
+
+/* Jefatura: una cifra con su tendencia en la misma superficie; datos en grilla sin divisores. */
+.m2-tendencia { display: grid; gap: 8px; margin: 0; }
+.m2-barras { display: flex; align-items: flex-end; gap: 6px; height: 72px; }
+.m2-barras span { flex: 1; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--ink) 18%, transparent); transform-origin: bottom; }
+.m2-barras span[data-actual] { background: var(--action); }
+.m2-datos-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 18px 24px; margin: 0; padding: clamp(18px, 3vw, 24px); border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
+.m2-datos-grilla > div { display: grid; gap: 4px; align-content: start; }
+.m2-datos-grilla dt { color: var(--muted); font-size: .85rem; line-height: 1.35; }
+.m2-datos-grilla dd { margin: 0; color: var(--muted); font-size: .85rem; }
+.m2-datos-grilla dd strong { color: var(--ink); font: 650 1.5rem/1 var(--body); font-variant-numeric: tabular-nums; }
+
+/* Ingreso: un flujo corto se lee en una columna angosta. */
+.m2-ingreso .m2-tarjeta { width: min(100%, 30rem); }
+.m2-ingreso .v-portada { min-height: 0; }
+.m2-ingreso .v-portada-texto { max-width: none; }
+.m2-ingreso .m2-tarjeta > .mobile-text-action { justify-self: start; width: auto; padding-inline: 0; }
+.m2 .v-fila-texto strong .v-cuenta { margin-inline-start: 8px; vertical-align: 1px; }
+
+/* Ninguna palabra se corta en la app: solo se parte una cadena más larga que su línea. */
+.m2 :is(h1, h2, h3, strong, p, span, small, a, button, dt, dd) { overflow-wrap: break-word; hyphens: manual; }
+.m2 .v-portada h1, .m2-tarjeta h1, .m2-hoja-cabecera h2 { overflow-wrap: normal; text-wrap: balance; }
+/* Ingreso: la forma del FAQ de la landing (src/components/PortadaFaq.module.css:24-30, .panel/.scene/.slot).
+   La escena ocupa la parte alta de la tarjeta y el texto entra sobre su borde inferior con un velo que pasa
+   de transparente al papel en 44 px: se lee sobre la imagen sin perderla, y todo queda dentro de la tarjeta. */
+.m2-ingreso .v-portada { --escena: clamp(190px, 46vw, 240px); position: relative; isolation: isolate; overflow: hidden;
+  min-height: 0; padding: calc(var(--escena) - 56px) 0 0; align-content: end; }
+.m2-ingreso .v-portada::before { content: ""; position: absolute; inset: 0 0 auto 0 !important; height: var(--escena); z-index: -1; opacity: 1;
+  background: var(--app-garden) 58% 32% / cover no-repeat !important; }
+html[data-theme="dark"] .m2-ingreso .v-portada::before { filter: brightness(.78) saturate(.9); }
+.m2-ingreso .v-portada-texto { max-width: none !important; width: 100%; box-sizing: border-box; padding: 44px clamp(20px, 5vw, 28px) clamp(20px, 5vw, 26px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 0%, transparent) 0, color-mix(in srgb, var(--panel) 92%, transparent) 44px, var(--panel) 100%); }
+.m2-ingreso .v-portada-texto p { max-width: none; }
+.m2-ingreso .v-portada { grid-template-columns: minmax(0, 1fr) !important; }
+.m2-ingreso .v-portada-texto { grid-area: auto !important; }
+.m2-ingreso .v-portada::before { -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent); mask-image: linear-gradient(180deg, #000 62%, transparent); }
+
+/* ── El camino y el deleite ─────────────────────────────────────
+   Escena de faena arriba y una sola tarjeta de papel que entra sobre su borde: adaptado de un prototipo
+   propio. El texto nunca queda sobre la imagen: el velo llega a
+   papel antes de la primera línea. */
+.m2-camino { --escena: clamp(170px, 44vw, 250px); --abeja: clamp(84px, 24vw, 124px);
+  position: relative; isolation: isolate; display: grid; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 22px; background-color: var(--panel); }
+.m2-camino[data-corta] { --escena: clamp(118px, 26vw, 168px); --abeja: clamp(72px, 18vw, 100px); }
+.m2-camino-escena { height: var(--escena); background: var(--app-garden) 58% 30% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 64%, transparent); mask-image: linear-gradient(180deg, #000 64%, transparent); }
+/* La abeja va a la izquierda, sobre el cielo: el personaje pintado está a la derecha y no se tapa (REFERENCIAS.md). */
+.m2-camino-abeja { position: absolute; z-index: 2; left: clamp(10px, 4vw, 26px); top: calc(var(--escena) - var(--abeja) * .84); pointer-events: none; }
+.m2-abeja { display: block; width: var(--abeja); height: auto; filter: drop-shadow(0 6px 10px rgba(30, 22, 8, .22)); }
+.m2-camino-texto { position: relative; z-index: 1; display: grid; gap: 14px; margin-top: -40px;
+  padding: 46px clamp(18px, 5vw, 28px) clamp(20px, 5vw, 28px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 0%, transparent) 0, color-mix(in srgb, var(--panel) 94%, transparent) 40px, var(--panel) 100%); }
+.m2-camino-texto > * { min-width: 0; margin: 0; }
+.m2 .m2-camino h1 { margin: 0; font: 650 clamp(2rem, 8.4vw, 3rem)/1.02 var(--display); letter-spacing: -.035em; overflow-wrap: normal; text-wrap: balance; }
+/* La palabra destacada de un título va en el color de acento, sin itálica. */
+.m2 { --m2-acento: var(--action); }
+html[data-theme="light"] .m2 { --m2-acento: #8A6200; }
+.m2 .m2-acento { color: var(--m2-acento); font-style: normal; }
+.m2-camino-lugar, .m2-perfil-lugar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0; }
+.m2-camino-lugar strong, .m2-perfil-lugar strong { font: 650 1.12rem/1.3 var(--body); }
+.m2-camino-lugar span, .m2-perfil-lugar span { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.m2-camino-frase { max-width: 46ch; font-size: 1.04rem; line-height: 1.45; }
+.m2-camino .mobile-action { gap: 14px; justify-content: space-between; padding-inline: 20px; }
+@media (min-width: 560px) { .m2-camino .mobile-action { justify-self: start; width: auto; min-width: 14rem; } }
+
+/* La ruta: riel que se dibuja y nodos que aparecen (shell/AppShell.tsx:150-170). El riel termina en la
+   última etapa. La columna entera es el objetivo táctil; el nodo es una marca, no un botón. */
+.m2-ruta { --nodo: 28px; --hueco: 8px; position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--hueco); margin: 4px 0 0; padding: 0; list-style: none; }
+/* El riel va del centro de la primera etapa al de la última: media columna desde cada borde. */
+.m2-ruta::before, .m2-ruta::after { content: ""; position: absolute; left: calc((100% - 3 * var(--hueco)) / 8); right: calc((100% - 3 * var(--hueco)) / 8); top: calc(8px + var(--nodo) / 2 - 1.5px); height: 3px; border-radius: 3px; }
+.m2-ruta::before { background: var(--line); }
+.m2-ruta::after { background: var(--action); transform-origin: left center; transform: scaleX(var(--ruta-avance, 0)); }
+.m2-estacion { min-width: 0; }
+.m2-estacion > button, .m2-estacion > div { display: grid; justify-items: center; align-content: start; gap: 6px; width: 100%; min-height: 64px; padding: 8px 2px; }
+.m2-estacion > button { appearance: none; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.m2-estacion > button:focus-visible { outline: 3px solid var(--focus, var(--action)); outline-offset: 2px; }
+.m2-estacion-nodo { position: relative; z-index: 1; display: grid; place-items: center; width: var(--nodo); height: var(--nodo); border: 2px solid var(--line-hover); border-radius: 50%; background: var(--panel); color: transparent; }
+.m2-estacion:is([data-estado="alcanzada"], [data-estado="actual"]) .m2-estacion-nodo { border-color: var(--action); background: var(--action); color: var(--action-ink); }
+.m2-estacion[data-estado="actual"] .m2-estacion-nodo { box-shadow: 0 0 0 5px color-mix(in srgb, var(--action) 24%, transparent); }
+.m2-estacion[data-estado="siguiente"] .m2-estacion-nodo { border-style: dashed; border-color: var(--action); }
+.m2-estacion[data-estado="sin-certificado"] .m2-estacion-nodo { border-style: dotted; }
+.m2-estacion-nombre { max-width: 100%; color: var(--muted); font: 600 .84rem/1.2 var(--body); text-align: center; }
+.m2-estacion:is([data-estado="alcanzada"], [data-estado="actual"], [data-estado="siguiente"]) .m2-estacion-nombre { color: var(--ink); }
+.m2-estacion[data-estado="actual"] .m2-estacion-nombre { font-weight: 700; }
+.m2-ruta-aviso { color: var(--muted); font-size: .92rem; line-height: 1.4; }
+.m2-ruta-aviso:empty { margin-top: -14px; }
+
+/* Llegar a una etapa: sello con halo (keyframes v-seal-halo de shell/organic-ui.css:975-986) y estallido
+ 650-668. */
+.m2-camino-logro { display: flex; align-items: center; gap: 10px; font: 650 1.05rem/1.3 var(--body); }
+.m2-logro-sello { position: relative; display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--action); color: var(--action-ink); }
+.m2-estallido { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.m2-estallido i { position: absolute; left: -5px; top: -5px; display: none; width: 10px; height: 10px; opacity: 0; background: var(--action); }
+.m2-estallido i[data-tipo="destello"] { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.m2-estallido i[data-tipo="petalo"] { width: 9px; height: 14px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: color-mix(in srgb, var(--action) 60%, #fff); }
+.m2-estallido i[data-tipo="hoja"] { width: 9px; height: 14px; border-radius: 0 100% 0 100%; background: var(--green); }
+@keyframes m2-estallido {
+  0% { transform: translate(0, 0) scale(.3) rotate(0deg); opacity: 0; }
+  35% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) * .6)) scale(1) rotate(calc(var(--giro) * .5)); opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 60px)) scale(.8) rotate(var(--giro)); opacity: 0; }
+}
+@keyframes m2-respira { 0%, 100% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--action) 24%, transparent); } 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--action) 8%, transparent); } }
+@media (prefers-reduced-motion: no-preference) {
+  .m2-abeja { animation: studio-float 3.4s ease-in-out 1; }
+  .m2-estacion > button .m2-estacion-nodo { transition: transform .22s var(--organic-ease); }
+  .m2-estacion > button:hover .m2-estacion-nodo { transform: translateY(-2px); }
+  .m2-estallido i { display: block; animation: m2-estallido 1.1s var(--organic-ease) var(--espera, 0ms) both; }
+  .m2-camino[data-celebrar] .m2-logro-sello::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--action); border-radius: 50%; animation: v-seal-halo var(--v-enter, 320ms ease-out) 240ms both; }
+}
+
+/* Perfil: cabecera con la escena, la imagen y el nombre sobre papel. */
+.m2-avatar { display: block; width: clamp(76px, 22vw, 96px); height: clamp(76px, 22vw, 96px); margin-top: -46px; border: 3px solid var(--panel); border-radius: 28%;
+  background: var(--studio-honey, var(--raised)); object-fit: contain; box-shadow: 0 6px 16px rgba(30, 22, 8, .16); }
+.m2-avatar[data-foto] { object-fit: cover; }
+.m2-avatares { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.m2-avatares button { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 10px 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: inherit; font: 600 .8rem/1.2 var(--body); cursor: pointer; }
+.m2-avatares button:hover { border-color: var(--line-hover); background: var(--raised); }
+.m2-avatares button[aria-pressed="true"] { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); background: var(--studio-honey, var(--raised)); }
+.m2-avatares img { width: 64px; height: 64px; object-fit: contain; }
+.m2-subir { cursor: pointer; }
+
+/* ── forma ─────────────────────────────────────────────────────────────────────────── */
+/* Un solo estilo de lista: la fila en tarjeta de /app, también dentro de un bloque. /app aplana las
+   filas de un .v-bloque (shell/organic-ui.css:305-307); aquí se devuelven a la tarjeta de organic-ui.css:147-158. */
+.v-app.m2 .v-bloque .v-filas { gap: 12px; border-block-start: 0; }
+.v-app.m2 .v-bloque .v-fila { border: 1px solid var(--organic-edge); border-radius: var(--organic-radius); background: var(--panel); box-shadow: var(--organic-shadow); }
+.v-app.m2 .v-bloque .v-fila[data-turno="me-toca"] { background: linear-gradient(112deg, color-mix(in srgb, var(--action) 3%, var(--panel)), var(--panel) 45%); }
+.v-app.m2 .v-bloque .v-fila-enlace { padding-inline: 17px; }
+/* Botón principal con el ancho de su texto en escritorio; a todo el ancho solo en el teléfono y en la
+   tarjeta angosta del ingreso. */
+@media (min-width: 901px) {
+  .v-app.m2:not(.m2-ingreso) :is(.mobile-action, .m2-secundario) { width: auto; min-width: 12rem; justify-self: start; align-self: flex-start; }
+}
+/* Índice en escritorio: los cuatro componentes a la vista, rótulo pequeño sobre su cifra. */
+.m2-componentes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 28px; margin: 0; }
+.m2-componentes > div { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.m2-componentes dt { font-size: .88rem; line-height: 1.35; }
+.m2-componentes dd { margin: 0; }
+/* Ingreso: una sola tarjeta angosta con la escena arriba y, dentro, el campo y el botón. */
+.m2-ingreso .m2-tarjeta { gap: 0; padding-block-end: clamp(20px, 5vw, 28px); border: 1px solid var(--organic-edge); border-radius: 28px; background: var(--panel); box-shadow: var(--organic-shadow); overflow: hidden; }
+.m2-ingreso .m2-tarjeta > :not(.v-portada) { margin-inline: clamp(20px, 5vw, 28px); }
+.m2-ingreso .m2-tarjeta > .v-portada + * { margin-block-start: 4px; }
+.m2-ingreso .v-portada { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+/* El campo de archivo está oculto: el foco del teclado se dibuja en su rótulo visible. */
+.m2 .m2-subir:has(+ input:focus-visible) { outline: 3px solid var(--system); outline-offset: 2px; }
+/* Un solo tamaño de título de sección por pantalla (Aire 4): el de .v-bloque de /app (organic-ui.css:141 y 303). */
+.v-app.m2 .m2-main :is(.m2-seccion, .m2-seccion-cabecera, .m2-tarjeta) > h2 { font: 650 clamp(1.35rem, 2.4vw, 1.7rem)/1.2 var(--display); letter-spacing: -.022em; }
+/* El icono de un botón respira de su texto (Aire 2). */
+.m2 :is(.mobile-action, .mobile-text-action):has(> svg) { gap: 10px; }
+
+/* ── Revisor de autoría, primera vuelta ──────────────────────────────────────────────────────── */
+/* Una fecha, un nombre o una cifra con su unidad no se parten en dos líneas. */
+.m2-junto { white-space: nowrap; }
+/* El color de acción marca lo que se toca. Un dato que no se toca va en gris (deleite: el color clasifica);
+   /app pinta en verde azulado el apoyo de una fila «me toca» (organic-ui.css:239) y aquí ese apoyo es un dato. */
+.v-app.m2 .v-fila[data-turno="me-toca"] .v-fila-texto small { color: var(--muted); font-weight: 400; }
+/* Entre secciones de la ficha del alumno, la misma distancia que en una página (Aire 2). */
+.m2-ficha-alumno .m2-hoja-cuerpo { gap: clamp(32px, 4vw, 40px); }
+.m2-ficha-alumno .m2-hoja-cuerpo > .m2-nota { margin-block-end: -20px; }
+/* Texto de acción alineado con el margen de lo que lo rodea. */
+.m2 .m2-acciones .mobile-text-action { padding-inline: 0; justify-content: flex-start; }
+.m2-hoja .m2-acciones { align-items: center; }
+/* Alumnos: el conteo va junto a su lista, y el tercer filtro no queda solo en su fila. */
+.m2-filtros + [role="status"] { margin-block: -8px -16px; }
+@media (max-width: 560px) { .m2-filtros > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+/* Casillas con el color de la app en los dos temas. */
+.m2 input[type="checkbox"] { accent-color: var(--action); color-scheme: light dark; }
+html[data-theme="dark"] .m2 input[type="checkbox"] { color-scheme: dark; }
+/* En la verificación, el estado va pegado a su certificado. */
+.m2-publica .m2-tarjeta > .v-pill { justify-self: start; margin-block-end: -20px; }
+
+/* ── primera vez, bienvenida, Guía y ayudas ────────────────────────────────────────── */
+/* La franja de la abeja: una superficie de la app, en el flujo de la página. No tapa nada. */
+.m2-bienvenida { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 14px; padding: 12px 18px 12px 12px;
+  border: 1px solid var(--organic-edge); border-radius: var(--organic-radius); background: var(--panel); box-shadow: var(--organic-shadow); }
+.m2-bienvenida[data-guiando] { position: sticky; inset-block-start: 8px; z-index: 3; }
+.m2-bienvenida-abeja { width: clamp(56px, 16vw, 72px); height: auto; }
+.m2-bienvenida-texto { display: grid; gap: 2px; min-width: 0; }
+.m2-bienvenida-frase { margin: 0; font: 600 1.02rem/1.4 var(--body); text-wrap: pretty; }
+.m2-bienvenida-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
+.m2-bienvenida-acciones .m2-nota { margin: 0; }
+.m2-bienvenida-saltar { color: var(--muted); }
+/* El lugar que la bienvenida señala en la pantalla real. */
+.m2 [data-ancla-activa] { outline: 3px solid var(--action); outline-offset: 6px; border-radius: 14px; }
+@media (prefers-reduced-motion: no-preference) { .m2 [data-ancla] { transition: outline-color 220ms ease; } }
+/* La acción del Inicio y su frase forman un solo lugar. */
+.m2-camino-paso { display: grid; gap: 14px; justify-items: start; }
+.m2-camino-paso > .mobile-action { justify-self: stretch; }
+@media (min-width: 560px) { .m2-camino-paso > .mobile-action { justify-self: start; } }
+/* El signo de ayuda: un cuadro de esquinas suaves dentro de un área de toque de 44 px. */
+.m2-ayuda { display: inline-flex; vertical-align: middle; margin: -14px -8px -14px -4px; }
+.m2-ayuda-signo { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.m2-ayuda-signo > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: color-mix(in srgb, var(--system) 12%, var(--panel));
+  color: var(--system); font: 700 .9rem/1 var(--body); transition: background-color 160ms ease-out, color 160ms ease-out; }
+.m2-ayuda-signo:hover > span { background: var(--system); color: var(--panel); }
+.m2-ayuda-signo:focus-visible { outline: none; }
+.m2-ayuda-signo:focus-visible > span { outline: 3px solid var(--system); outline-offset: 2px; }
+.m2-ayuda-ventana { font: 400 .9rem/1.45 var(--body); text-align: start; letter-spacing: 0; }
+.m2-ayuda-ventana strong { font-weight: 650; }
+.m2-con-ayuda { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.m2-con-ayuda > :is(h1, h2) { margin: 0; }
+.m2 .v-recibo-etiqueta { display: flex; align-items: center; gap: 4px; }
+/* La Guía: la abeja arriba, y las entradas como acordeón de superficies suaves. */
+.m2-guia-cabecera { display: flex; align-items: center; gap: 14px; }
+.m2-abeja-guia { width: clamp(72px, 20vw, 96px); height: auto; flex: none; }
+.m2-guia-cabecera p { color: var(--muted); }
+.m2-guia-entradas { display: grid; gap: 10px; }
+.m2-guia-entrada { border-radius: 14px; background: var(--bg); }
+.m2-guia-entrada summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 16px; font: 600 1rem/1.3 var(--body); cursor: pointer; list-style: none; border-radius: inherit; }
+.m2-guia-entrada summary::-webkit-details-marker { display: none; }
+.m2-guia-entrada summary::after { content: ""; flex: none; width: 8px; height: 8px; border-inline-end: 2px solid var(--muted); border-block-end: 2px solid var(--muted); transform: rotate(45deg) translate(-2px, -2px); transition: transform 220ms var(--organic-ease, ease); }
+.m2-guia-entrada[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+.m2-guia-entrada summary:focus-visible { outline: 3px solid var(--system); outline-offset: 2px; }
+.m2-guia-cuerpo { display: grid; gap: 6px; padding: 0 16px 12px; }
+.m2-guia-cuerpo p { margin: 0; color: var(--ink); line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .m2-guia-entrada summary::after { transition: none; } }
+.m2-camino-paso { margin-block-start: 10px; }
+/* Dentro de una hoja el documento no lleva otra caja: la hoja ya es su superficie. */
+.m2-hoja .m2-documento { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+
+/* ── revisión de calidad ───────────────────────────────────────────────────────────── */
+/* El estado de la revisión, escrito bajo lo que el certificado acredita. Sin rojo de alarma: el anulado se dice con
+   su fecha y su motivo. */
+.m2-calidad { display: grid; gap: 4px; margin: 10px 0 0; color: var(--muted); font-size: .92rem; font-weight: 500; }
+.m2-calidad p { margin: 0; }
+.m2-calidad[data-calidad="revisada"] { color: var(--ink); }
+.m2-calidad[data-calidad="anulada"] { color: var(--ink); }
+.m2-aviso-revision { margin: 0; font-weight: 650; }
+/* Una sola forma para la acción de texto en toda la app: el color de acción, subrayada. */
+.m2 .mobile-text-action { color: var(--system); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.m2 .mobile-text-action:hover { background: transparent; }
+
+/* ── señales ───────────────────────────────────────────────────────────────────────── */
+/* Una señal: su rótulo chico, la frase que manda, los números que la explican y una acción. Sin rojo de alarma. */
+.m2-senal { display: grid; gap: 6px; min-width: 0; }
+.m2-senal-rotulo { margin: 0; color: var(--muted); font: 500 .88rem/1.3 var(--body); }
+.m2-senal-frase { margin: 0; font: 600 clamp(1.15rem, 2.4vw, 1.45rem)/1.3 var(--body); letter-spacing: -.01em; text-wrap: pretty; }
+.m2-senal-porque { margin: 0; color: var(--muted); line-height: 1.45; }
+.m2-senal-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-block-start: 10px; }
+.m2-senal-acciones .mobile-action { width: 100%; gap: 14px; justify-content: space-between; padding-inline: 20px; }
+@media (min-width: 560px) { .m2-senal-acciones .mobile-action { width: auto; min-width: 12rem; } }
+/* Fuera de la tarjeta del Inicio (instructor), la señal es su propia superficie. */
+.m2-senal:not([data-principal]) { padding: 16px 18px; border: 1px solid var(--organic-edge); border-radius: var(--organic-radius); background: var(--panel); box-shadow: var(--organic-shadow); }
+.m2-senal:not([data-principal]) .m2-senal-frase { font-size: 1.05rem; }
+.m2-senal:not([data-principal]) .m2-senal-acciones { margin-block-start: 2px; }
+/* La huella de lo revisado: la abeja estampa «Revisado» sobre la frase. */
+.m2-senal-huella { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.m2-senal-huella img { flex: none; width: 40px; height: 40px; }
+.m2-senal-huella strong { color: var(--ink); font-weight: 650; }
+.m2-senal-fila { justify-items: start; }
+.m2-camino-porque { margin-block-start: -8px; }
+/* En la escena corta la abeja queda sobre el cielo, sin pisar el título. */
+.m2-camino[data-corta] .m2-camino-abeja { top: calc(var(--escena) - var(--abeja) * 1.08); }
+
+/* ── el panel de Equipo ────────────────────────────────────────────────────────────── */
+/* La cifra protagonista: grande, sola y en la tipografía de títulos, con su frase debajo. */
+.m2-panel-cifra { display: grid; gap: 24px; align-items: end; }
+@media (min-width: 720px) { .m2-panel-cifra { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; } }
+.m2-panel-cifra-numero { display: grid; gap: 6px; min-width: 0; }
+.m2-panel-cifra-numero p { margin: 0; }
+.m2-cifra-protagonista { font: 700 clamp(4.2rem, 19vw, 7.5rem)/.9 var(--display); letter-spacing: -.045em; }
+.m2-cifra-protagonista span { font-size: .42em; letter-spacing: 0; }
+.m2-panel-cifra-frase { font: 600 clamp(1.05rem, 2.2vw, 1.3rem)/1.3 var(--body); }
+/* El mosaico: los tamaños los decide la grilla. La pieza del área propia es la mayor; el color clasifica. */
+.m2-mosaico { display: grid; gap: 12px; }
+@media (min-width: 720px) { .m2-mosaico { grid-template-columns: repeat(3, minmax(0, 1fr)); } .m2-area[data-propia] { grid-column: 1 / -1; } }
+.m2-area { --tono: var(--muted); display: grid; align-content: start; gap: 10px; min-width: 0; padding: 18px; border: 1px solid var(--organic-edge); border-radius: var(--organic-radius);
+  background: color-mix(in srgb, var(--tono) 7%, var(--panel)); }
+.m2-area[data-area="Transporte"] { --tono: var(--action); }
+.m2-area[data-area="Carguío"] { --tono: var(--system); }
+.m2-area[data-area="Servicios"] { --tono: var(--green); }
+.m2-area[data-area="Perforación"] { --tono: var(--m2-acento); }
+.m2-area h3 { margin: 0; font: 700 1.15rem/1.2 var(--display); letter-spacing: -.015em; }
+.m2-area-cifra { margin: 0; color: var(--muted); }
+.m2-area-cifra strong { color: var(--ink); font: 650 1.5rem/1 var(--body); font-variant-numeric: tabular-nums; }
+.m2-area .m2-barra span { background: var(--tono); }
+.m2-area-embudo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.m2-area-embudo div { display: grid; gap: 2px; min-width: 0; }
+.m2-area-embudo dt { color: var(--muted); font-size: .78rem; line-height: 1.25; overflow-wrap: normal; }
+.m2-area-embudo dd { margin: 0; font: 650 1.05rem/1 var(--body); font-variant-numeric: tabular-nums; }
+.m2-area-grupos { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 4px 0 0; padding: 0; list-style: none; }
+.m2-area-grupos .m2-texto .m2-nota { margin: 0; font-weight: 400; text-decoration: none; }
+/* Personas por etapa: el riel con las cifras y, debajo, cada etapa con sus personas, por grupo y nombre. */
+.m2-etapas-area { display: grid; gap: 24px 28px; margin-top: 8px; }
+/* Dos columnas: con cuatro programas quedan dos y dos, nunca tres y uno, y los nombres caben en una línea. */
+@media (min-width: 720px) { .m2-etapas-area { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.m2-etapa { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.m2-etapa h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 650 1rem/1.3 var(--body); }
+.m2-etapa-personas { display: grid; margin: 0; padding: 0; list-style: none; }
+.m2-etapa-persona { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.m2-etapa-persona small { flex: none; color: var(--muted); font-size: .82rem; }
+.m2-etapa-persona:hover { color: var(--system); }
+.m2-etapa-persona:focus-visible { outline: 3px solid var(--system); outline-offset: 2px; border-radius: 8px; }
+/* La cuenta de una fila va a la derecha, junto a su flecha. */
+/* Ocupa solo la primera fila de la grilla: una segunda fila vacía corría el texto 5 px hacia arriba (medido). */
+.m2-fila-fin { grid-column: 2; grid-row: 1; align-self: center; display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
+.m2-fila-fin .v-cuenta { min-width: 1.9rem; font-size: .95rem; }
+/* La tabla oculta de la tendencia no ensancha la página. */
+.m2-tendencia { position: relative; overflow: clip; }
+/* En las piezas chicas del mosaico el recorrido va en filas: rótulo a la izquierda, cifra a la derecha. */
+@media (min-width: 720px) {
+  .m2-area:not([data-propia]) .m2-area-embudo { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .m2-area:not([data-propia]) .m2-area-embudo div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .m2-area:not([data-propia]) .m2-area-embudo dt { font-size: .86rem; }
+}
+.m2-area[data-propia] .m2-area-embudo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 720px) { .m2-area[data-propia] .m2-area-embudo { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ── Beneficios, espera y motivo ───────────────────────────────────────────────────── */
+.m2-beneficios h3 { margin: 22px 0 8px; font: 650 1rem/1.3 var(--body); }
+.m2-beneficios .m2-bajada { margin: 0; color: var(--muted); }
+.m2-beneficio-propio { margin-top: 18px; padding: 18px; border: 1px solid var(--organic-edge); border-radius: var(--organic-radius); background: var(--panel); }
+.m2-beneficio-estado { margin: 0; font: 700 clamp(1.35rem, 5vw, 1.7rem)/1.15 var(--display); letter-spacing: -.02em; }
+.m2-beneficio-estado[data-elegible] { color: var(--m2-acento); }
+.m2-beneficio-lista, .m2-beneficio-grupos, .m2-beneficio-reglas { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.m2-beneficio-lista li { position: relative; padding-inline-start: 22px; line-height: 1.4; }
+.m2-beneficio-lista li::before { content: ""; position: absolute; inset-inline-start: 2px; top: .5em; width: 9px; height: 9px; border-radius: 3px; border: 1.5px solid var(--muted); }
+.m2-beneficio-lista[data-tipo="cumple"] li::before { border-color: var(--green); background: var(--green); }
+.m2-beneficio-reglas { counter-reset: regla; }
+.m2-beneficio-reglas li { counter-increment: regla; display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); line-height: 1.45; }
+.m2-beneficio-reglas li::before { content: counter(regla) "."; color: var(--muted); font-variant-numeric: tabular-nums; }
+.m2-beneficios .m2-nota { margin: 12px 0 0; }
+/* Una solicitud sin certificar: su motivo y lo que la persona puede hacer ahora. */
+.m2-motivo { display: grid; gap: 4px; padding: 14px 17px; }
+.m2-motivo p { margin: 0; font-size: .95rem; line-height: 1.4; }
+.m2-motivo .m2-nota { margin: 0; }
+
+/* ── Tanda 1 del revisor de autoría ────────────────────────────────────────────────────────── */
+/* En una señal la frase pesa más que su porqué, en todos los anchos. */
+.m2-senal-porque { font-size: .95rem; }
+/* Toda fila tiene el mismo margen interior, esté o no dentro de un bloque. */
+.v-app.m2 .v-fila-enlace { padding-inline: 17px; }
+/* Un certificado anulado: sin cera ni dorado; el estado va escrito. */
+.m2-sello[data-anulado] { color: var(--ink); }
+/* Quién firmó cada paso y cuándo, a la vista de quien revisa. */
+.m2-firmas-revision { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.m2-firmas-revision li { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
+.m2-firmas-revision li > span { color: var(--muted); font-size: .92rem; }
+.m2-firmas-revision strong { font-weight: 600; }
+/* «Lo que firmas será revisado.» se lee como texto de la hoja. */
+.m2-beneficio-aviso { margin: 10px 0 0; font: 600 1rem/1.4 var(--body); }
+.m2-beneficios .m2-beneficio-reglas + .m2-nota { margin-top: 20px; }
+.m2-beneficio-lista li .m2-ayuda { margin-inline-start: 6px; vertical-align: middle; }
+/* La abeja junto a cada entrada de la Guía. */
+.m2-guia-entrada summary { display: flex; align-items: center; gap: 10px; }
+.m2-guia-abeja { flex: none; width: 28px; height: 28px; }
+.m2-etapa-persona > span { flex: 1; min-width: 0; }
+.m2-etapa-persona svg { flex: none; align-self: center; color: var(--muted); }
+/* Un certificado anulado no lleva dorado: ni el tercer paso ni la línea. */
+.v-app .m2-linea-firmas[data-anulado] li:last-child .v-nodo { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.v-app .m2-linea-firmas[data-anulado] ol::after { background: var(--ink); }
+.v-app .m2-certificado[data-anulado] .v-recibo-aporte { border-inline-start-color: var(--line-hover); }
+/* Tras validar: la revisión de calidad es un control aparte. */
+.m2-calidad small { display: block; margin-top: 2px; color: var(--muted); font-size: .86rem; font-weight: 400; line-height: 1.4; }
+.m2 h2:focus-visible { outline: 3px solid var(--system); outline-offset: 4px; border-radius: 6px; }
+
+/* ── la escena, el ingreso y «todo al día» ────────────────────── */
+/* La escena la elige comun/escena.ts; aquí solo se aplica el tema. La de día queda de respaldo si una no carga. */
+.v-app.m2 { --app-garden: var(--m2-escena-oscuro, var(--m2-escena-respaldo)); }
+html[data-theme="light"] .v-app.m2 { --app-garden: var(--m2-escena-claro, var(--m2-escena-respaldo)); }
+.m2-camino-escena { background: var(--app-garden) 58% 30% / cover no-repeat, var(--m2-escena-respaldo) 58% 30% / cover no-repeat; }
+/* Donde se trabaja no hay escena: la cabecera del Perfil va sobre papel. */
+/* En escritorio, donde la escena es protagonista, se ve alrededor de la ventana y no se repite dentro de ella. */
+@media (min-width: 901px) {
+  .v-app.m2[data-escena="protagonista"] .m2-camino { --escena: calc(var(--abeja) * .9); }
+  .v-app.m2[data-escena="protagonista"] .m2-camino-escena { background: none; }
+  .v-app.m2[data-escena="protagonista"] .m2-camino-texto { margin-top: 0; padding-top: 12px; background: none; }
+}
+/* El ingreso: una tarjeta angosta, con el arte arriba y el formulario dentro. */
+.m2-ingreso .m2-tarjeta { width: min(100%, 27rem); }
+.m2-ingreso-tarjeta .m2-formulario, .m2-ingreso-tarjeta .v-bloque { margin: 0; }
+.m2-ingreso-frase { margin: 0; color: var(--muted); line-height: 1.5; }
+/* El pie del ingreso no lleva divisor: lo separa el aire. */
+.m2-ingreso-pie { display: flex; flex-wrap: wrap; gap: 4px 22px; padding-top: 2px; padding-bottom: 4px; }
+.m2-ingreso-pie .m2-texto { min-height: 44px; margin: 0; }
+/* «Todo al día» (reserva de sorpresa del acuerdo): la escena en calma, más alta, entra una sola vez y se queda quieta;
+   la frase va en la voz de los títulos. Nada se mueve solo después. */
+.m2-camino[data-al-dia] { --escena: clamp(200px, 52vw, 290px); }
+.m2-camino[data-al-dia][data-corta] { --escena: clamp(150px, 36vw, 210px); }
+.m2-camino-frase.m2-al-dia { font: 700 clamp(1.45rem, 5.6vw, 1.9rem)/1.12 var(--display); letter-spacing: -.025em; color: var(--ink); text-wrap: balance; }
+@media (prefers-reduced-motion: no-preference) {
+  .m2-camino[data-al-dia] .m2-camino-escena { animation: m2-calma 900ms cubic-bezier(.22, 1, .36, 1) both; transform-origin: 60% 40%; }
+}
+@keyframes m2-calma { from { opacity: .35; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+/* Ningún marco alrededor de la tarjeta del ingreso: la tarjeta es la única superficie. */
+.v-app.m2.m2-ingreso .v-main, .m2-ingreso .m2-tarjeta { border: 0; box-shadow: none; background: transparent; }
+/* La tarjeta del ingreso nunca se encoge por debajo de su contenido: con `overflow: hidden` su alto mínimo era 0 y
+   a 320 px el último enlace quedaba cortado (medido: la tarjeta terminaba en 753 px y el enlace empezaba en 763). */
+.m2-ingreso .m2-tarjeta { grid-auto-rows: max-content; align-content: start; }
+.m2-ingreso-tarjeta { min-height: max-content; }
+@media (max-width: 900px) {
+  /* En el teléfono el contenido del ingreso es un bloque que desplaza. Como grilla, Safari encogía la tarjeta al alto
+     del marco y recortaba el formulario (reproducido en WebKit con perfil de iPhone 13 mini). */
+  .v-app.m2.m2-publica .v-main { display: block; }
+  /* Los 4 px laterales son del ingreso, que trae su tarjeta con margen propio. La verificación pública conserva el aire
+     de las secciones con sesión: con 4 px su texto quedaba pegado al borde. */
+  .v-app.m2.m2-ingreso .v-main { padding-inline: 4px; }
+  .v-app.m2.m2-publica .v-main > * { height: auto; min-height: 0; }
+}
+.m2-grupo-ruta { display: grid; gap: 10px; min-width: 0; }
+
+/* ── la tarjeta de la persona ──────────────────────────────────────────────── */
+/* Protagonista del Perfil, sobre papel: un retrato grande, el nombre en la voz de los títulos, pocas señas. */
+.m2-tarjeta-persona { display: grid; gap: clamp(16px, 4vw, 22px); min-width: 0; padding: clamp(20px, 5vw, 30px); border: 1px solid var(--organic-edge);
+  border-radius: 24px; background: linear-gradient(165deg, color-mix(in srgb, var(--action) 9%, var(--panel)), var(--panel) 46%); box-shadow: var(--organic-shadow); }
+.m2-tarjeta-persona-cabeza { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(14px, 4vw, 22px); align-items: center; }
+.m2-tarjeta-persona .m2-avatar { width: clamp(88px, 26vw, 132px); height: clamp(88px, 26vw, 132px); margin: 0; border: 4px solid var(--panel); }
+.m2-tarjeta-persona-nombre { display: grid; gap: 6px; min-width: 0; }
+.m2 .m2-tarjeta-persona-nombre h1 { margin: 0; font: 700 clamp(1.7rem, 7.4vw, 2.6rem)/1.04 var(--display); letter-spacing: -.035em; overflow-wrap: normal; text-wrap: balance; }
+.m2-tarjeta-persona-nombre p { margin: 0; }
+.m2-tarjeta-persona-etapa { display: grid; gap: 12px; }
+.m2-tarjeta-persona-ruta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.m2-tarjeta-persona-ruta li { display: grid; gap: 8px; color: var(--muted); font: 500 .82rem/1.2 var(--body); }
+.m2-tarjeta-persona-ruta span { height: 6px; border-radius: 3px; background: var(--line); }
+.m2-tarjeta-persona-ruta li[data-alcanzada] span { background: var(--action); }
+.m2-tarjeta-persona-ruta li[data-actual] { color: var(--ink); font-weight: 650; }
+/* Las medallas: piezas del mismo tamaño que ocupan el espacio hacia abajo, cada una con el emblema de su programa. */
+.m2-tarjeta-persona-medallas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.m2-tarjeta-persona-medallas li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 72px; padding: 10px 14px;
+  border: 1px solid var(--organic-edge); border-radius: 16px; background: color-mix(in srgb, var(--panel) 70%, transparent); }
+.m2-tarjeta-persona-medallas img { display: block; width: 52px; height: 52px; object-fit: contain; }
+.m2-tarjeta-persona-medallas span { display: grid; gap: 1px; min-width: 0; }
+.m2-tarjeta-persona-medallas strong { font: 650 1rem/1.2 var(--body); }
+.m2-tarjeta-persona-medallas small { color: var(--muted); font-size: .84rem; line-height: 1.25; }
+.m2-tarjeta-persona-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
+@media (max-width: 420px) { .m2-tarjeta-persona-acciones .m2-secundario { width: 100%; justify-content: center; } }
+/* Un conteo por programa: cuatro piezas iguales, sin línea ni nodos. */
+.m2-conteo-programas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.m2-conteo-programas .m2-estacion { min-width: 0; padding: 10px 8px; border-radius: 12px; background: color-mix(in srgb, var(--action) 9%, var(--panel)); }
+.m2-conteo-programas .m2-estacion > div { display: grid; justify-items: center; gap: 2px; }
+.m2-conteo-programas .m2-estacion-cifra { font: 650 1.5rem/1.1 var(--body); font-variant-numeric: tabular-nums; }
+.m2-conteo-programas .m2-estacion-nombre { color: var(--muted); font: 600 .82rem/1.2 var(--body); }
+.m2-conteo-programas .m2-estacion[data-estado="futura"] { background: var(--raised, var(--bg)); }
+.m2-conteo-programas .m2-estacion[data-estado="futura"] .m2-estacion-cifra { color: var(--muted); }
+.m2-reconocimientos > .m2-segmentado { justify-self: start; }
+
+/* ── los stickers mineros en su lugar ───────────────────────────────────────── */
+.m2-fila-rol { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.m2-fila-rol > img { width: 56px; height: 56px; margin-inline-start: 12px; object-fit: contain; }
+/* El rótulo va arriba y la abeja queda centrada con la frase, no con el rótulo. */
+.m2-firma-cabeza { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+.m2-firma-cabeza > .m2-consecuencia { display: contents; }
+.m2-firma-cabeza .m2-firma-rotulo { grid-column: 2; grid-row: 1; margin: 0; }
+.m2-firma-cabeza > img { grid-column: 1; grid-row: 2; }
+.m2-firma-cabeza blockquote { grid-column: 2; grid-row: 2; }
+.m2-firma-cabeza > img { width: 64px; height: 64px; object-fit: contain; }
+
+/* ── los cuatro programas «por tipo» ───────────────────────────────────────────────── */
+/* Cuatro piezas iguales, sin riel: ninguna va antes que otra. */
+/* `grid-auto-rows: 1fr`: todas las piezas con el alto de la más alta, aunque estén en filas distintas. */
+.m2-programas-tipo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.m2-programas-tipo li { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center;
+  min-height: 104px; padding: 12px 14px; border: 1px solid var(--organic-edge); border-radius: 16px; background: color-mix(in srgb, var(--panel) 72%, transparent); }
+.m2-programas-tipo img { grid-row: 1 / span 2; display: block; width: 56px; height: 56px; object-fit: contain; }
+.m2-programas-tipo li:not([data-tiene]) img { opacity: .38; filter: saturate(.35); }
+.m2-programa-texto { display: grid; gap: 1px; min-width: 0; }
+.m2-programa-texto strong { font: 650 1.02rem/1.2 var(--body); }
+.m2-programa-texto small { color: var(--muted); font-size: .84rem; line-height: 1.25; }
+.m2-programas-tipo .m2-texto, .m2-programa-sin { grid-column: 2; justify-self: start; min-height: 0; margin: 0; padding: 0; font-size: .86rem; }
+.m2-programas-tipo .m2-texto { min-height: 28px; }
+.m2-programa-sin { color: var(--muted); line-height: 28px; }
+/* El ajuste del panel de apariencia. */
+/* Siempre dos por fila, o las cuatro en una: nunca tres y una sola. En pantallas muy angostas, una por fila. */
+@media (max-width: 339px) { .m2-programas-tipo { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1100px) { .m2-programas-tipo { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 340px) {
+  .m2-programas-tipo li { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; row-gap: 6px; }
+  .m2-programas-tipo img { grid-row: auto; width: 52px; height: 52px; }
+  .m2-programas-tipo .m2-texto, .m2-programa-sin { grid-column: 1; align-self: end; }
+}
+
+/* ── Segunda vuelta de revisión ─────────────────────────────────────────────────────────────── */
+/* La hoja previa a firmar: el rótulo va en la letra del texto, sin mayúsculas, y los datos sin líneas entre ellos. */
+.m2-firma-rotulo { margin: 0 0 6px; color: var(--muted); font: 600 .9rem/1.3 var(--body); }
+.m2-consecuencia blockquote { margin: 0; }
+.m2-firma-datos, .m2-datos-lista { display: grid; gap: 10px; margin: 0; }
+.m2-firma-datos > div, .m2-datos-lista > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 2px 14px; align-items: baseline; }
+.m2-firma-datos dt, .m2-datos-lista dt { color: var(--muted); font-size: .9rem; }
+/* Un dato no se parte por dentro: una fecha baja entera a la línea siguiente. */
+.m2-firma-datos dd, .m2-datos-lista dd { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.4; overflow-wrap: break-word; }
+@media (max-width: 359px) { .m2-firma-datos > div, .m2-datos-lista > div { grid-template-columns: minmax(0, 1fr); } }
+/* Los pasos de una evaluación (teórica y práctica): el ícono junto a su texto, con sangría y aire entre las dos etapas. */
+.m2-evaluacion-etapas { display: grid; gap: 18px; }
+@media (min-width: 640px) { .m2-evaluacion-etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } }
+.m2-evaluacion-etapa { display: grid; gap: 8px; align-content: start; }
+.m2-evaluacion-etapa > p { margin: 0; }
+.m2-pasos-evaluacion { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.m2-pasos-evaluacion li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 28px; color: var(--muted); }
+.m2-pasos-evaluacion li[data-estado="hecho"] { color: var(--ink); }
+.m2-pasos-evaluacion li[data-estado="hecho"] svg { color: var(--completion); }
+.m2-pasos-evaluacion li[data-estado="actual"] { color: var(--ink); font-weight: 600; }
+/* En escritorio la ventana es angosta y no cambia de ancho entre secciones: la escena queda a la vista a los lados en
+   el Inicio y el resto va sobre papel liso. */
+@media (min-width: 901px) {
+  .v-app.m2:not(.m2-publica) { width: min(1120px, calc(100% - clamp(64px, 18vw, 360px))); }
+}
+/* La verificación pública: el campo y su botón en una línea cuando caben. */
+.m2-verificar-buscar { display: grid; gap: 12px; align-items: end; }
+@media (min-width: 480px) { .m2-verificar-buscar { grid-template-columns: minmax(0, 1fr) auto; } }
+/* Con la especificidad de la regla general de botones de la app, que los alinea arriba. */
+.v-app.m2 .m2-verificar-buscar .mobile-action { min-width: 9rem; min-height: 48px; align-self: end; justify-self: stretch; margin: 0; }
+.m2-verificar-buscar .m2-campo { margin: 0; }
+/* En escritorio, sin abeja (mientras se ve la pregunta de primera vez) la tarjeta del Inicio no reserva su lugar. */
+@media (min-width: 901px) {
+  .v-app.m2[data-escena="protagonista"] .m2-camino[data-sin-abeja] { --escena: 0px; }
+}
+
+/* ── Teléfono real ──────────────────────────────────────────────────────────── */
+/* En el teléfono la app es un marco de alto fijo y solo desplaza `.v-main` (shell/organic-ui.css). Dos consecuencias:
+   1. Una tarjeta con `overflow: hidden` dentro de ese marco se encoge al alto disponible y recorta su contenido, sin
+      nada que desplazar: el ingreso quedaba cortado en una pantalla baja. La tarjeta conserva su alto completo.
+   2. Al arrastrar desde la barra inferior, que no desplaza, Safari movía el documento entero y lo dejaba rebotando:
+      mientras rebota, el contenido no responde. El documento de la app no desplaza ni rebota. */
+.m2-ingreso .m2-tarjeta, .m2-publica .m2-tarjeta { min-height: max-content; flex-shrink: 0; }
+html:has(.v-app.m2), body:has(.v-app.m2) { overscroll-behavior: none; }
+@media (max-width: 900px) {
+  html:has(.v-app.m2), body:has(.v-app.m2) { height: 100%; overflow: hidden; }
+  /* El contenido sí desplaza con inercia y sin pasar el gesto al documento. */
+  .v-app.m2 .v-main { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+}
+/* El signo de ayuda pegado a su palabra. */
+.m2-con-signo { display: inline-flex; align-items: center; gap: 6px; }
+/* Una hoja del teléfono se puede deslizar hacia abajo: lleva su asa, como las hojas del sistema. */
+@media (max-width: 900px) {
+  .m2-hoja-cabecera::before { content: ""; position: absolute; inset: 6px 0 auto; margin-inline: auto; width: 36px; height: 4px; border-radius: 2px; background: var(--line-hover); }
+  .m2-hoja { touch-action: pan-y; }
+}
+/* Las dos opciones del ajuste de programas caben en una línea cada una. */
+.m2-preferencias .m2-segmentado label { padding-inline: 8px; white-space: nowrap; }
+/* Safari tiñe su barra con el color del borde inferior de la página. Después de firmar quedaba dorada:
+   lo último que hubo en ese borde era el botón de firmar. El borde inferior de una hoja es siempre papel.
+   Hipótesis sin comprobar en un iPhone. */
+@media (max-width: 900px) {
+  .m2-hoja::after { content: ""; position: sticky; inset-block-end: 0; display: block; height: 14px; margin-block-start: -14px;
+    background: linear-gradient(180deg, transparent, var(--panel) 45%); pointer-events: none; }
+}
+
+/* ── Escritorio ─────────────────────────────────────────────────────── */
+/* 1. La escena es el fondo de la app, como en /app: se ve alrededor de la ventana en escritorio y entre el marco, el
+      contenido y la barra inferior en el teléfono. El contenido va siempre sobre papel, dentro de su ventana.
+      El fondo lleva a la protagonista en el tercio derecho, que la ventana deja libre. */
+.v-app.m2 { --m2-fondo: var(--m2-fondo-oscuro, var(--m2-escena-respaldo)); }
+html[data-theme="light"] .v-app.m2 { --m2-fondo: var(--m2-fondo-claro, var(--m2-escena-respaldo)); }
+.v-app.m2::before {
+  background: linear-gradient(0deg, color-mix(in srgb, var(--bg) 26%, transparent), transparent 55%),
+    var(--m2-fondo) center / cover no-repeat, var(--m2-escena-respaldo) 62% center / cover no-repeat var(--bg) !important;
+}
+@media (min-width: 901px) {
+  /* En una pantalla menos apaisada que la ilustración, «cubrir» recorta los dos bordes y se lleva a la protagonista.
+     El fondo se pinta dos veces: la mitad derecha anclada a la derecha y la izquierda anclada a la izquierda. La unión
+     cae en el centro, detrás de la ventana. Así las dos franjas libres muestran siempre el borde de la ilustración. */
+  .v-app.m2:not(.m2-publica)::before {
+    box-sizing: border-box; padding-inline-start: 50vw;
+    background: var(--m2-fondo) right center / cover no-repeat border-box content-box,
+      var(--m2-fondo) left center / cover no-repeat border-box border-box,
+      var(--m2-escena-respaldo) 62% center / cover no-repeat var(--bg) !important;
+  }
+  .v-app.m2.m2-publica::before {
+    background: var(--m2-fondo) center / cover no-repeat, var(--m2-escena-respaldo) 62% center / cover no-repeat var(--bg) !important;
+  }
+}
+/* La ventana va centrada, con su tamaño. El fondo es el que se compone
+   para las franjas que la ventana deja libres a cada lado. */
+/* 2. El ingreso y la verificación pública son una ventana angosta sobre la escena: la cabecera es su borde de arriba y
+      el contenido va dentro. Antes la cabecera flotaba a todo el ancho, separada de la tarjeta, la tarjeta se cortaba
+      abajo y la verificación era una página sin ventana. */
+@media (min-width: 901px) {
+  #contributions-app:has(.v-app.m2.m2-publica) { display: grid; align-content: center; min-height: 100dvh; box-sizing: border-box; }
+  .v-app.m2.m2-publica { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); width: min(29rem, calc(100% - 64px)); height: auto; min-height: 0;
+    max-height: calc(100dvh - 2 * var(--workspace-margin, 24px)); margin: 0 auto; border: 0; border-radius: 26px;
+    background: transparent; box-shadow: 0 0 0 1px var(--organic-edge), 0 26px 85px color-mix(in srgb, var(--organic-shadow-ink) 28%, transparent); overflow: visible; }
+  .v-app.m2.m2-verificar { width: min(38rem, calc(100% - 64px)); }
+  /* El papel va en la cabecera y en el contenido: el fondo propio de la ventana queda debajo de la escena fija, que
+     vive en su mismo contexto de apilado, y no se ve. */
+  .v-app.m2.m2-publica .v-main { display: block; padding: clamp(20px, 2.4vw, 28px); background: var(--panel) !important; border: 0; border-radius: 0 0 26px 26px; }
+  .v-app.m2.m2-publica .v-top { background: var(--panel); }
+  .v-app.m2.m2-publica .m2-tarjeta, .v-app.m2.m2-ingreso .m2-tarjeta { width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0;
+    background: transparent; box-shadow: none; overflow: visible; }
+  .v-app.m2.m2-ingreso .m2-tarjeta > :not(.v-portada) { margin-inline: 0; }
+  .v-app.m2.m2-ingreso .m2-ingreso-tarjeta { min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .v-app.m2.m2-ingreso .m2-camino-texto { padding: 0; }
+}
+/* 3. Las acciones del paso del código van en una fila. */
+.m2-ingreso-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
+.m2-ingreso-acciones .mobile-action { flex: 0 1 auto; min-width: 9rem; }
+.m2-ingreso-acciones .m2-texto { min-height: 44px; margin: 0; }
+.m2-hoja-cuerpo { isolation: isolate; }
+
+/* ── «Quién soy» ────────────────────────────────────────────────────────────────────── */
+/* Dos grupos con nombre, cada uno en su tarjeta: lo que ve el área y lo que solo ve la persona. Dentro, cada campo es
+   una fila con el rótulo a la izquierda y el dato a la derecha, que es lo que pesa. */
+.m2-ficha-grupos { display: grid; gap: 14px; }
+@media (min-width: 760px) { .m2-ficha-grupos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.m2-ficha-grupo { display: grid; gap: 14px; padding: clamp(16px, 3vw, 22px); border: 1px solid var(--organic-edge, var(--line)); border-radius: 18px; background: var(--panel); min-width: 0; }
+.m2-ficha-grupo[data-grupo="privado"] { background: color-mix(in srgb, var(--panel) 62%, var(--bg)); border-style: dashed; }
+.m2-ficha-grupo-titulo { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); }
+.m2-ficha-grupo-titulo strong { font: 700 1.08rem/1.2 var(--display); letter-spacing: -.015em; }
+.m2-ficha-grupo-titulo span { margin-inline-start: auto; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--muted); font-size: .76rem; font-weight: 600; white-space: nowrap; }
+.m2-ficha-grupo[data-grupo="area"] .m2-ficha-grupo-titulo svg { color: var(--system); }
+.m2-ficha-grupo .m2-ficha { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.m2-ficha-grupo .m2-campo-ficha { grid-template-columns: minmax(5.5rem, 34%) minmax(0, 1fr); gap: 2px 14px; align-items: baseline; }
+.m2-ficha-grupo .m2-campo-ficha dt { font-size: .86rem; }
+.m2-ficha-grupo .m2-campo-ficha dd { font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.m2-ficha-grupo .m2-campo-ficha-ve { grid-column: 1 / -1; font-weight: 400; }
+.m2-ficha-grupo .m2-lista-simple { margin: 0; padding: 0; list-style: none; font-weight: 600; }
+@media (max-width: 359px) { .m2-ficha-grupo .m2-campo-ficha { grid-template-columns: minmax(0, 1fr); } }
+/* El correo no se parte: cuando no cabe al lado de su rótulo, va debajo de él. */
+.m2-sin-corte { white-space: nowrap; }
+.m2-ficha-grupo { container-type: inline-size; }
+@container (max-width: 360px) { .m2-ficha-grupo .m2-campo-ficha[data-campo="contacto"] { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── El marco en el teléfono y sus colores ───────────── */
+/* La tercera pestaña: el naranja del chaleco. Las otras tres toman su color de /app. */
+.v-app [data-section="tercera"] { --section-accent: color-mix(in srgb, var(--action) 52%, var(--error)); }
+/* El selector de programas, en el Inicio del operador, junto a lo que cambia. */
+.m2-camino-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.m2-camino-cabecera .m2-camino-lugar { margin: 0; }
+.m2-selector-programas { flex: none; }
+.m2-selector-programas label { min-height: 44px; padding: 0 12px; font-size: .84rem; white-space: nowrap; }
+/* El índice del área: la cifra manda y los tres tramos la explican, con su barra. */
+.m2-indice-area { display: grid; gap: 18px 32px; align-items: center; padding: clamp(18px, 3vw, 24px); border: 1px solid var(--organic-edge, var(--line)); border-radius: 18px; background: var(--panel); }
+@media (min-width: 640px) { .m2-indice-area { grid-template-columns: auto minmax(0, 1fr); } }
+.m2-indice-area-cifra { display: grid; gap: 2px; margin: 0; }
+.m2-indice-area-cifra strong { font: 750 clamp(3rem, 12vw, 4.2rem)/.95 var(--display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.m2-indice-area-cifra span { color: var(--muted); font-size: .9rem; }
+.m2-indice-area-tramos { display: grid; gap: 12px; margin: 0; }
+.m2-indice-area-tramos > div { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.m2-indice-area-tramos dt { color: var(--muted); font-size: .88rem; }
+.m2-indice-area-tramos dd { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; margin: 0; font-size: .9rem; color: var(--muted); }
+.m2-indice-area-tramos dd strong { color: var(--ink); font: 700 1.15rem/1 var(--body); font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: end; }
+.m2-indice-area-barra { display: block; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; }
+.m2-indice-area-barra > span { display: block; height: 100%; min-width: 4px; border-radius: 5px; background: var(--muted); }
+.m2-indice-area-tramos [data-tono="alto"] .m2-indice-area-barra > span { background: var(--green); }
+.m2-indice-area-tramos [data-tono="medio"] .m2-indice-area-barra > span { background: var(--action); }
+.m2-indice-area-tramos [data-tono="bajo"] .m2-indice-area-barra > span { background: var(--error); }
+
+/* ── Lo que dicen los alumnos del instructor ───── */
+/* La nota manda, con su escala a la vista; cada opinión es una tarjeta con quién, cuándo y cuánto. */
+.m2-promedio { display: grid; gap: 14px 28px; align-items: center; padding: clamp(18px, 3vw, 24px); border: 1px solid var(--organic-edge, var(--line)); border-radius: 18px; background: var(--panel); }
+@media (min-width: 640px) { .m2-promedio { grid-template-columns: auto minmax(0, 1fr); } }
+.m2-promedio-cifra { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.m2-promedio-cifra strong { font: 750 clamp(3rem, 12vw, 4rem)/.95 var(--display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.m2-promedio-cifra span { color: var(--muted); font-size: 1rem; }
+.m2-promedio-escala { display: grid; gap: 6px; margin: 0; color: var(--muted); font-size: .88rem; }
+.m2-promedio-barra { display: block; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; }
+.m2-promedio-barra > span { display: block; height: 100%; border-radius: 5px; background: var(--green); }
+.m2-promedio-extremos { display: flex; justify-content: space-between; }
+.m2-opiniones { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
+@media (min-width: 760px) { .m2-opiniones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.m2-opiniones li { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border: 1px solid var(--organic-edge, var(--line)); border-radius: 16px; background: var(--panel); }
+.m2-opinion-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
+.m2-opinion-cabeza strong { font-size: 1rem; }
+.m2-opinion-cabeza time { grid-column: 1; color: var(--muted); font-size: .85rem; }
+.m2-opinion-nota { grid-column: 2; grid-row: 1 / span 2; min-width: 3rem; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--green) 14%, var(--panel)); color: var(--ink); font: 700 1.1rem/1 var(--body); font-variant-numeric: tabular-nums; text-align: center; }
+.m2-opiniones p { margin: 0; line-height: 1.5; }
+
+/* Las acciones del certificado, separadas: antes el botón y «Descargar certificado» quedaban pegados. */
+.m2-hoja .m2-certificado > .m2-acciones { gap: 14px 22px; margin-block-start: 6px; }
+
+/* ── El certificado como imagen ────────────── */
+/* La imagen es la de la tarjeta descargable; debajo, una acción principal y, en su propia línea, la de texto. */
+.m2-certificado-imagen { display: block; width: min(100%, 420px); height: auto; aspect-ratio: 1080 / 1350; margin: 0 auto 20px; border-radius: 18px; background: var(--raised); box-shadow: 0 10px 28px rgb(30 22 8 / .16); }
+.m2-hoja .m2-certificado-acciones { display: grid; grid-auto-flow: row; justify-items: start; gap: 14px; margin: 0 0 20px; }
+@media (max-width: 900px) { .m2-hoja .m2-certificado-acciones > .mobile-action { justify-self: stretch; } }
+/* La imagen y lo que la acompaña comparten eje: una columna del ancho de la imagen, centrada en la hoja, con todo
+   alineado a su borde izquierdo; el botón conserva el ancho de su texto en escritorio. En el teléfono la
+   columna ocupa la hoja, como antes. */
+.m2-certificado-columna { width: min(100%, 420px); margin-inline: auto; }
+.m2-certificado-columna > .m2-certificado-imagen { width: 100%; }
+.m2-certificado[data-plegado] { gap: 0; }
+.m2-registro-plegado > summary { margin-block-end: 0; }
+.m2-registro-plegado[open] > .v-recibo-aporte { margin-block: 12px 18px; }
+/* En una fila, el certificado en pequeño va antes del texto, con el mismo marco redondeado. A 64 px el emblema
+   distingue un programa de otro; a 44 px no. */
+.m2-certificado-miniatura { display: block; flex: none; width: 64px; height: auto; aspect-ratio: 1080 / 1350; border-radius: 9px; box-shadow: 0 2px 8px rgb(30 22 8 / .16); }
+/* Mientras la imagen se dibuja, su lugar queda reservado y sin verse: ni cuadro vacío ni salto. Entra con un fundido
+   corto, que se apaga con prefers-reduced-motion. */
+.m2-certificado-miniatura[data-cargando] { box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) { img.m2-certificado-miniatura { animation: m2-aparecer 180ms ease-out; } }
+@keyframes m2-aparecer { from { opacity: 0; } }
+/* Autorizaciones: cada certificado validado como su imagen, a un tamaño en que se lee el programa; dos por fila en el
+   teléfono, más en escritorio. Debajo, su estado en palabras y, si corresponde, «Renovar». Nada va sobre la imagen.
+   Un anulado se apaga y lo dice: la palabra lo distingue, no solo el color. */
+.m2-certificados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 901px) { .m2-certificados { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 28px 22px; } }
+.m2-certificados > li { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.m2-certificado-abrir { display: block; width: 100%; padding: 0; border: 0; border-radius: 14px; background: none; cursor: pointer; }
+.m2-certificado-ficha { display: block; width: 100%; height: auto; aspect-ratio: 1080 / 1350; border-radius: 14px; box-shadow: 0 6px 18px rgb(30 22 8 / .16); }
+.m2-certificado-ficha[data-cargando] { box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) { img.m2-certificado-ficha { animation: m2-aparecer 180ms ease-out; } }
+/* Cada parte de la línea mide 44 px de alto: el estado queda a la misma altura en todas las fichas, con o sin acción. */
+.m2-certificado-estado { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 0 14px; margin: 0; color: var(--ink); font: 600 .9rem/1.3 var(--body); }
+.m2-certificado-estado > span { display: inline-flex; align-items: center; min-height: 44px; }
+.v-app.m2 .m2-certificado-estado .mobile-text-action { width: auto; min-height: 44px; padding: 0; font: 600 .9rem/1.2 var(--body); }
+.m2-certificado-pedida { color: var(--muted); font-weight: 500; }
+.m2-certificados > li[data-anulado] .m2-certificado-ficha { filter: grayscale(1); opacity: .55; }
+/* La fila de /app (organic-ui.css: texto y píldora en la primera columna, flecha en la segunda) con una columna antes. */
+.v-app.m2 .v-fila-enlace[data-con-inicio] { grid-template-columns: auto minmax(0, 1fr) auto; }
+.v-app.m2 .v-fila-enlace[data-con-inicio] > .m2-certificado-miniatura { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+.v-app.m2 .v-fila-enlace[data-con-inicio] > .v-fila-texto { grid-column: 2; grid-row: 1; }
+.v-app.m2 .v-fila-enlace[data-con-inicio] > .v-fila-etiquetas { grid-column: 2; grid-row: 2; }
+.v-app.m2 .v-fila-enlace[data-con-inicio] > .v-chevron { grid-column: 3; grid-row: 1 / span 2; }

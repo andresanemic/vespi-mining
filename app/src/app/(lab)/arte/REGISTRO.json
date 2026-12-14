@@ -1,0 +1,106 @@
+[
+  {
+    "archivo": "arte/stickers/01-operadora.webp",
+    "sha256": "7d67b16e7e6397797eecc655404dd72cd472907b73050cad5151d787135a6988"
+  },
+  {
+    "archivo": "arte/stickers/02-instructora.webp",
+    "sha256": "d1d8d4ce869c129b96a5bb6ed8984f075562ee8504f28ed80b859afbd0ad1372"
+  },
+  {
+    "archivo": "arte/stickers/03-jefatura.webp",
+    "sha256": "9d28f73a841c87f1ec7d1395a0db34cfa369390622459dd957b6ff6ad6267c55"
+  },
+  {
+    "archivo": "arte/stickers/04-saludo.webp",
+    "sha256": "5d375b279fc4c699f201b913ba9370105f54779fd86c8eb63e21c99f0869dbe8"
+  },
+  {
+    "archivo": "arte/stickers/05-guia.webp",
+    "sha256": "e2e9611301dd6621ed68472d98455b77d7c1342023e7edf50f42de252ad20c9e"
+  },
+  {
+    "archivo": "arte/stickers/06-lupa.webp",
+    "sha256": "d8e26a399dd7c76d6a1b0eb8d7abd914228c98c86d19697d02125e7c8682ea56"
+  },
+  {
+    "archivo": "arte/stickers/07-firma.webp",
+    "sha256": "3e1edb02c5c9ef6601532f1b71f513667405e362489cef081ee1858ae697fd66"
+  },
+  {
+    "archivo": "arte/stickers/08-revisado.webp",
+    "sha256": "08abe2e14ae303504bd563dc223a0dbee076fba6d5f0e9829277829662e3ff23"
+  },
+  {
+    "archivo": "arte/stickers/09-etapa.webp",
+    "sha256": "a7ee23dcf4729478e66b5fc02fe103e6200d51ef4a3a2d1d672570f45b6303d3"
+  },
+  {
+    "archivo": "arte/stickers/10-al-dia.webp",
+    "sha256": "05004eb16e481f7696b6731ffe8d55068bebcdbd9d4042e9c437f1de558105a1"
+  },
+  {
+    "archivo": "arte/stickers/11-plazo.webp",
+    "sha256": "a155f35c21515c7be02059c03a08527500b105c8c24e4e32d48c3e7f96ecd9be"
+  },
+  {
+    "archivo": "arte/stickers/12-lectura.webp",
+    "sha256": "6797df9a6c2ee87dde441896c764d3fc87f30939f1f2629c49469219d5f43b5e"
+  },
+  {
+    "archivo": "arte/tarjeta/emblema-avanza.webp",
+    "sha256": "bd26d7534dc1557db2b4c35e54fddc3a0f67e8e0c01052efcad3bf66bbcdc7e8"
+  },
+  {
+    "archivo": "arte/tarjeta/emblema-inicia.webp",
+    "sha256": "bc3289db8114f67ae9c147f7c0f9b79232653cef84a69c6f1f24377fdb19c8ca"
+  },
+  {
+    "archivo": "arte/tarjeta/emblema-mas.webp",
+    "sha256": "212818bc90a738d22d1c2be7d83a76e471ba76023b4a2aad5224ec238098a555"
+  },
+  {
+    "archivo": "arte/tarjeta/emblema-puedo.webp",
+    "sha256": "e670be06aa8137256c92256d27ff643076d7aeb13ceeeea119f4e7caa79448c0"
+  },
+  {
+    "archivo": "arte/tarjeta/tarjeta-fondo-dia.webp",
+    "sha256": "acd129d53e784239153ee2abe65797d5688e5e8775f28f048e1d87e77fdef14a"
+  },
+  {
+    "archivo": "arte/tarjeta/tarjeta-fondo-noche.webp",
+    "sha256": "520cb18b260815e176ff59a48984efab222e9d3ea8deccf651854a182e3c437f"
+  },
+  {
+    "archivo": "arte/faena-noche.webp",
+    "sha256": "7c9471125734cddf6e9e99e93b247bb6f30f6a698e52c30aeb6f820892f0e317"
+  },
+  {
+    "archivo": "arte/faena-al-dia.webp",
+    "sha256": "adc3955eb1e2a9d89a584fd42e02a37ec8505ba440faeda8c9b55d90f6934248"
+  },
+  {
+    "archivo": "arte/faena-al-dia-noche.webp",
+    "sha256": "d2f007b7066d0c58b761b3d3c7970c730cab26e6acf035e6e01ddce84bbedc59"
+  },
+  {
+    "archivo": "faena-v1.webp",
+    "sha256": "fe7362680cb2204ff7e7d995c251d6e85cd5582aa7c24e45260a08f139e640f7"
+  },
+  {
+    "archivo": "arte/fondos/faena-fondo-dia.webp",
+    "sha256": "583ca0f82706a1ebbad57d1f4d6d61b4e9c931b36b83438f7e1d231e3767de23"
+  },
+  {
+    "archivo": "arte/fondos/faena-fondo-noche.webp",
+    "sha256": "950089fe62d18df7dbed4006d203597a6b85eef3dd6c5d819ca5ac0bf28db93a"
+  },
+  {
+    "archivo": "arte/fondos/faena-fondo-al-dia.webp",
+    "sha256": "cd438e6912ac5554878e864110db5c231345768a94d9fb463aebcf33f9630f41"
+  },
+  {
+    "archivo": "arte/fondos/faena-fondo-al-dia-noche.webp",
+    "sha256": "a1e74f3c8c8491301fe594f9d345d341b79e2addd12bff1ba9279c1446a50d06"
+  }
+]
