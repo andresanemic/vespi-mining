@@ -1,0 +1,9 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "receiptAnchor": "CBIBNYYEU6ROEE26QQ53LNZKHSSGRB52B7P47YTRFCWRCHI63LXS7FEZ",
+  "receiptAnchorWasmSha256": "39cdb9286b80df2ab40d487a01ce3b60aa369edb7234e54a65457fdea9093a1c",
+  "crewGate": null,
+  "vkSha256": "e9d1add0a1c530cb4ffc74be99a7aa304112183d99c7e9de58860f00d7e6fddc"
+}
