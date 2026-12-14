@@ -3,69 +3,54 @@
 // their addresses are written to deployment.json (seedSigners), because the app reads anchored(signer, hash).
 //
 // Usage (from repo/scripts/chain):
-//   node seed-history.mjs <config dir> --steps <steps.json> [--hasher <module.mjs>] [--send]
+//   node seed-history.mjs --steps <steps.json> --config-dir <dir> [--send]
+//   node seed-history.mjs --steps <steps.json> --signers '<{"operador":"G…","instructor":"G…","jefatura":"G…"}>'
 // steps.json: [{ "certificationId": "...", "step": "request" | "certify" | "validate", "at": "<ISO>" }, ...]
-// Without --send it only prints each step's signer and receipt hash.
+// Without --send it only prints each step's signer and receipt hash. --signers is a dry run with given
+// addresses and needs no Stellar CLI.
 //
-// The receipt hash must be the one the app computes for the same step. The app's function is
-// `buildStepReceipt` (task A2); pass it with --hasher (a module exporting seededStepHash). Until it exists,
-// the default below builds the receipt with the vendored kernel and the same four fields; A2's test
-// «the seeded hash of a known step equals the value the seeding script computes» reconciles the two.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+// Each hash comes from seededStepHash in app/src/lib/chain/seeded.ts: the same function the app uses to
+// recompute the seeded hashes and read them back from the chain.
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DEPLOYMENT, REPO, contracts, readJson } from './lib.mjs';
 
-const { values: o, positionals } = parseArgs({
-  allowPositionals: true,
-  options: { steps: { type: 'string' }, hasher: { type: 'string' }, send: { type: 'boolean', default: false } },
+const { values: o } = parseArgs({
+  options: { steps: { type: 'string' }, 'config-dir': { type: 'string' }, signers: { type: 'string' }, send: { type: 'boolean', default: false } },
 });
-const configDir = positionals[0];
-if (!configDir || !o.steps) {
-  console.error('usage: node seed-history.mjs <config dir> --steps <steps.json> [--hasher <module.mjs>] [--send]');
+if (!o.steps || (!o['config-dir'] && !o.signers) || (o.send && !o['config-dir'])) {
+  console.error('usage: node seed-history.mjs --steps <steps.json> (--config-dir <dir> [--send] | --signers <json>)');
   process.exit(2);
 }
-const ROLE_OF_STEP = { request: 'operador', certify: 'instructor', validate: 'jefatura' };
+const { seededStepHash, ROLE_OF_STEP } = await import(pathToFileURL(path.join(REPO, 'app', 'src', 'lib', 'chain', 'seeded.ts')).href);
 
-/** Provisional: the kernel's receipt with the four fields of a step; its digest is the receipt hash. */
-function kernelStepHash({ step, certificationId, signer, at }) {
-  const { buildReceipt } = createRequire(import.meta.url)(path.join(REPO, 'app', 'src', 'lib', 'kernel', 'receipt.js'));
-  const receipt = buildReceipt({
-    operation: { id: certificationId, goal: step },
-    capabilityId: 'vespi-mining.step',
-    outcome: { status: 'verified' },
-    evidence: { step, certificationId, signer },
-    at,
-  });
-  return receipt.digest;
-}
-const seededStepHash = o.hasher ? (await import(pathToFileURL(path.resolve(o.hasher)).href)).seededStepHash : kernelStepHash;
-
-const { sc, send } = contracts(configDir);
 const steps = readJson(o.steps);
-const d = readJson(DEPLOYMENT);
 const identity = (role) => `demo-${role}`;
-const signers = {};
-for (const role of new Set(Object.values(ROLE_OF_STEP))) {
-  if (o.send) {
-    try { sc.run(['keys', 'address', identity(role)]); } catch { sc.run(['keys', 'generate', identity(role), '--network', 'testnet', '--fund']); }
-    signers[role] = sc.address(identity(role));
-  } else {
-    try { signers[role] = sc.address(identity(role)); } catch { signers[role] = null; }
+let signers;
+let chain = null;
+if (o.signers) {
+  signers = JSON.parse(o.signers);
+} else {
+  chain = contracts(o['config-dir']);
+  signers = {};
+  for (const role of new Set(Object.values(ROLE_OF_STEP))) {
+    try { chain.sc.run(['keys', 'address', identity(role)]); } catch {
+      if (!o.send) throw new Error(`${identity(role)} does not exist; create it with --send or pass --signers`);
+      chain.sc.run(['keys', 'generate', identity(role), '--network', 'testnet', '--fund']);
+    }
+    signers[role] = chain.sc.address(identity(role));
   }
 }
 
+const d = readJson(DEPLOYMENT);
 const out = [];
 for (const s of steps) {
-  const role = ROLE_OF_STEP[s.step];
-  if (!role) throw new Error(`unknown step ${s.step}`);
-  const signer = signers[role];
-  const hash = signer ? seededStepHash({ step: s.step, certificationId: s.certificationId, signer, at: s.at }) : null;
-  const row = { ...s, role, signer, receiptHash: hash };
+  const { signer, hash } = seededStepHash({ certificationId: s.certificationId, step: s.step, at: s.at }, signers);
+  const row = { ...s, role: ROLE_OF_STEP[s.step], signer, receiptHash: hash };
   if (o.send) {
-    const r = await send(d.receiptAnchor, identity(role), 'anchor', { signer, receipt_hash: hash });
+    const r = await chain.send(d.receiptAnchor, identity(row.role), 'anchor', { signer, receipt_hash: hash });
     row.tx = r.hash;
     row.status = r.status ?? r.error;
   }
@@ -76,4 +61,4 @@ if (o.send) {
   d.seedSigners = signers;
   writeFileSync(DEPLOYMENT, JSON.stringify(d, null, 2) + '\n');
 }
-console.log(JSON.stringify({ steps: out.length, sent: o.send, hasher: o.hasher ?? 'kernel (provisional)', signers }));
+console.log(JSON.stringify({ steps: out.length, sent: o.send, signers }));
