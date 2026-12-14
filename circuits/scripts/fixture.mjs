@@ -1,13 +1,16 @@
 // Deterministic test credentials and inputs. These are fixed test values for the shared vectors,
 // not the demo secrets the app creates in each visit.
 import { createHash } from 'node:crypto';
-import { buildTree, contractStrKey, digestToField, periodContext, gateContext, poseidon } from './lib.mjs';
+import { buildTree, contractStrKey, digestToField, periodContext, periodIdOf, gateContext, poseidon } from './lib.mjs';
 
 const label = (s) => digestToField(createHash('sha256').update(`vespi-mining test vector: ${s}`).digest());
 
-// A fixed, valid contract address used only to compute contexts in vectors and contract tests.
+// Fixed, valid contract addresses used only to compute contexts in vectors and contract tests.
 export const TEST_CREW_GATE = contractStrKey(createHash('sha256').update('vespi-mining test crew_gate').digest());
-export const TEST_PERIOD_ID = 1n;
+// The test escrow and milestone of the payment period; crew_gate derives the period id from them.
+export const TEST_ESCROW = contractStrKey(createHash('sha256').update('vespi-mining test escrow').digest());
+export const TEST_HITO = 0;
+export const TEST_PERIOD_ID = periodIdOf(TEST_ESCROW, TEST_HITO);
 export const TEST_GATE = 'ramp-1';
 export const FECHA_CONTROL = 20261207;
 export const MASCARA = 15;

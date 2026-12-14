@@ -1,5 +1,6 @@
 // Writes the vectors shared by circuits/, contracts/ and app/ (app/src/lib/chain/vectors/vigencia.json).
-// Every number is a decimal string unless the key ends in Hex. Field elements are BN254 scalars.
+// Every value of the circuit (field elements, equipment, program, mask, dates, ids) is a decimal string;
+// keys ending in Hex are 64-char big-endian hex; only indices and the tree depth are JSON numbers.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as snarkjs from 'snarkjs';
@@ -7,7 +8,7 @@ import {
   LEVELS, PRIVATE_INPUTS, PUBLIC_ORDER, buildTree, fieldToHex32, paths, readSym, sha256Hex, stringify, terminateCurves, witnessOf,
 } from './lib.mjs';
 import {
-  FECHA_CONTROL, MASCARA, TEST_CREW_GATE, TEST_GATE, TEST_PERIOD_ID, contexts, demoCredentials, demoTree, inputsFor,
+  FECHA_CONTROL, MASCARA, TEST_CREW_GATE, TEST_ESCROW, TEST_GATE, TEST_HITO, TEST_PERIOD_ID, contexts, demoCredentials, demoTree, inputsFor,
 } from './fixture.mjs';
 import { assertCanonical, toSorobanProof, toSorobanVk } from './formats.mjs';
 
@@ -57,7 +58,7 @@ const vectors = {
   publicOrder: PUBLIC_ORDER,
   privateInputs: PRIVATE_INPUTS,
   conventions: {
-    field: 'BN254 scalar field; every value is a decimal string below r.',
+    field: 'BN254 scalar field. Every circuit value (field elements, equipo, programa, mascara, dates, ids) is a decimal string below r; keys ending in Hex are the same value as 64 hex chars, big-endian; only index, credentialIndex and depth are JSON numbers.',
     digestToField: 'A 32-byte digest is read big-endian with its most significant byte set to zero.',
     commitment: 'Poseidon(secreto)',
     leaf: 'Poseidon(commitment, equipo, programa, vigenteDesde, vigenteHasta, hashRecibo, sal)',
@@ -66,25 +67,28 @@ const vectors = {
     pathBits: 'pathBits[i] is bit i of the leaf index (least significant first): 1 means the node at level i is a right child.',
     mask: 'Bit i of mascara, least significant first, accepts programa i (0 Inicia, 1 Puedo, 2 Mas, 3 Avanza).',
     dates: 'YYYYMMDD integers.',
+    periodId: 'crew_gate derives it from the escrow and the milestone: the first 8 bytes, as a u64 big-endian, of sha256(escrow as 56 ASCII chars || hito as u32 big-endian).',
     periodContext: 'sha256(crewGate as 56 ASCII chars || "period" || periodId as u64 big-endian), top byte zeroed.',
     gateContext: 'sha256(crewGate as 56 ASCII chars || "gate" || gate id ASCII || date as u32 big-endian), top byte zeroed.',
     hashRecibo: 'Opaque here (sha256 of a test label, top byte zeroed); in the app it is the validation receipt digest, top byte zeroed.',
     soroban: 'G1 = x || y (32-byte big-endian each); G2 = x.c1 || x.c0 || y.c1 || y.c0 (imaginary part first); hex strings.',
   },
   crewGate: TEST_CREW_GATE,
+  escrow: TEST_ESCROW,
+  hito: String(TEST_HITO),
   periodId: TEST_PERIOD_ID.toString(),
   gate: TEST_GATE,
-  fechaControl: FECHA_CONTROL,
-  mascara: MASCARA,
+  fechaControl: String(FECHA_CONTROL),
+  mascara: String(MASCARA),
   contexts: { period: ctx.period.toString(), gate: ctx.gate.toString() },
   contextsHex: { period: fieldToHex32(ctx.period), gate: fieldToHex32(ctx.gate) },
   credentials: creds.map((c) => ({
     index: c.index,
     name: c.name,
-    equipo: c.equipo,
-    programa: c.programa,
-    vigenteDesde: c.desde,
-    vigenteHasta: c.hasta,
+    equipo: String(c.equipo),
+    programa: String(c.programa),
+    vigenteDesde: String(c.desde),
+    vigenteHasta: String(c.hasta),
     secreto: c.secret.toString(),
     commitment: c.commitment.toString(),
     hashRecibo: c.receiptHash.toString(),

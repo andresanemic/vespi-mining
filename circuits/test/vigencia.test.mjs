@@ -1,12 +1,13 @@
 // Behaviour of the validity circuit and of the artifacts the app and the contracts consume.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import * as snarkjs from 'snarkjs';
 import {
-  PRIVATE_INPUTS, PUBLIC_ORDER, compile, contractStrKey, decodeContractStrKey, gateContext, paths, periodContext, poseidon,
+  PRIVATE_INPUTS, PUBLIC_ORDER, ROOT, compile, contractStrKey, decodeContractStrKey, gateContext, paths, periodContext, periodIdOf, poseidon,
   readSym, sha256Hex, stringify, witnessOf,
 } from '../scripts/lib.mjs';
 import { terminateCurves } from '../scripts/lib.mjs';
@@ -44,14 +45,22 @@ test('no pause or leave field is an input of the circuit', async () => {
   for (const n of names) assert.doesNotMatch(n, /pause|pausa|leave|permiso|licencia|cuidado|parental/i);
 });
 
-test('circom --inspect reports no warnings', () => {
+function inspectOutput(source) {
   const dir = mkdtempSync(path.join(tmpdir(), 'inspect-'));
   try {
-    const out = compile(paths.source, dir, ['--r1cs', '--inspect']);
-    assert.doesNotMatch(out, /warning/i, out);
+    return compile(source, dir, ['--r1cs', '--inspect']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test('control: the --inspect check sees the warning of a circuit that has one', () => {
+  assert.match(inspectOutput(path.join(ROOT, 'test', 'fixtures', 'warns.circom')), /warning/i);
+});
+
+test('circom --inspect reports no warnings', () => {
+  const out = inspectOutput(paths.source);
+  assert.doesNotMatch(out, /warning/i, out);
 });
 
 test('valid witness proves and verifies; an altered public signal does not', async () => {
@@ -82,13 +91,37 @@ test('the contract address encoder round-trips a known testnet contract', () => 
   assert.equal(contractStrKey(decodeContractStrKey(known)), known);
 });
 
+test("the vectors' period id is derived from their escrow and milestone, not from a counter", () => {
+  const v = JSON.parse(readFileSync(paths.vectors, 'utf8'));
+  assert.equal(typeof v.escrow, 'string');
+  assert.equal(BigInt(v.periodId), periodIdOf(v.escrow, Number(v.hito)));
+  // The documented layout, by hand: sha256(escrow ASCII || hito u32 BE), first 8 bytes BE.
+  const h = Buffer.alloc(4);
+  h.writeUInt32BE(Number(v.hito));
+  const digest = createHash('sha256').update(Buffer.concat([Buffer.from(v.escrow, 'ascii'), h])).digest();
+  assert.equal(BigInt(v.periodId), BigInt('0x' + digest.subarray(0, 8).toString('hex')));
+});
+
+test('every circuit value in the vectors is a decimal string; only indices and depth are numbers', () => {
+  const v = JSON.parse(readFileSync(paths.vectors, 'utf8'));
+  const numbers = [];
+  const walk = (x, at) => {
+    if (typeof x === 'number' && !/(^|\.)(index|credentialIndex|depth)$/.test(at)) numbers.push(at);
+    else if (Array.isArray(x)) x.forEach((y, i) => walk(y, `${at}[${i}]`));
+    else if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) walk(y, at ? `${at}.${k}` : k);
+  };
+  walk(v, '');
+  assert.deepEqual(numbers, []);
+});
+
 test('the shared vectors reproduce: two leaves of the same tree, contexts, proofs and encodings', async () => {
   assert.ok(existsSync(paths.vectors), 'vectors file exists');
   const v = JSON.parse(readFileSync(paths.vectors, 'utf8'));
   assert.equal(v.vkSha256, sha256Hex(readFileSync(paths.keys.vk)));
   assert.equal(BigInt(v.contexts.period), periodContext(v.crewGate, BigInt(v.periodId)));
-  assert.equal(BigInt(v.contexts.gate), gateContext(v.crewGate, v.gate, v.fechaControl));
+  assert.equal(BigInt(v.contexts.gate), gateContext(v.crewGate, v.gate, Number(v.fechaControl)));
   assert.equal(v.contextsHex.period, BigInt(v.contexts.period).toString(16).padStart(64, '0'));
+  assert.equal(v.contextsHex.gate, BigInt(v.contexts.gate).toString(16).padStart(64, '0'));
   assert.deepEqual(v.soroban.vk, toSorobanVk(vk));
 
   // The tree, rebuilt from the published leaves.

@@ -1,6 +1,6 @@
 // Shared helpers for building, testing and producing vectors for the validity circuit.
 // Everything here runs in Node; nothing is shipped to the browser.
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -37,6 +37,14 @@ export const paths = {
     sym: path.join(BUILD, 'lax', 'vigencia_lax.sym'),
     wasm: path.join(BUILD, 'lax', 'vigencia_lax_js', 'vigencia_lax.wasm'),
   },
+  // The same circuit without only the boolean constraint on the Merkle path bits, so a dishonest
+  // prover can compute a witness with a non-boolean bit; the @check lines stay.
+  laxPath: {
+    source: path.join(BUILD, 'laxpath', 'vigencia_laxpath.circom'),
+    r1cs: path.join(BUILD, 'laxpath', 'vigencia_laxpath.r1cs'),
+    sym: path.join(BUILD, 'laxpath', 'vigencia_laxpath.sym'),
+    wasm: path.join(BUILD, 'laxpath', 'vigencia_laxpath_js', 'vigencia_laxpath.wasm'),
+  },
   hashes: {
     source: path.join(ROOT, 'scripts', 'hashes.circom'),
     wasm: path.join(BUILD, 'hashes', 'hashes_js', 'hashes.wasm'),
@@ -59,13 +67,16 @@ export function circomBin() {
   return existsSync(local) ? local : 'circom';
 }
 
-// Compiles a circuit; returns the compiler's combined output.
+// Compiles a circuit; returns stdout followed by stderr, where circom writes its warnings.
 export function compile(source, outDir, flags = ['--r1cs', '--wasm', '--sym']) {
   mkdirSync(outDir, { recursive: true });
-  return execFileSync(circomBin(), [source, ...flags, '-l', path.join(ROOT, 'node_modules'), '-o', outDir], {
+  const r = spawnSync(circomBin(), [source, ...flags, '-l', path.join(ROOT, 'node_modules'), '-o', outDir], {
     encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
   });
+  if (r.error) throw r.error;
+  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  if (r.status !== 0) throw new Error(`circom failed (${r.status}) on ${source}\n${out}`);
+  return out;
 }
 
 // Blanks every `@check` line with spaces of the same length, so line numbers and character
@@ -74,6 +85,14 @@ export function laxSource(strictText) {
   return strictText
     .split('\n')
     .map((line) => (line.includes('// @check') ? line.replace(/[^\r]/g, ' ') : line))
+    .join('\n');
+}
+
+// Blanks only the boolean constraint on pathBits, keeping positions, for the path-forgery test.
+export function laxPathSource(strictText) {
+  return strictText
+    .split('\n')
+    .map((line) => (line.includes('pathBits[i] * (1 - pathBits[i]) === 0') ? line.replace(/[^\r]/g, ' ') : line))
     .join('\n');
 }
 
@@ -91,6 +110,15 @@ export function digestToField(bytes) {
 
 export function fieldToHex32(v) {
   return v.toString(16).padStart(64, '0');
+}
+
+// Id of the payment period that crew_gate opens on an escrow milestone: the first 8 bytes,
+// as a u64 big-endian, of sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian).
+export function periodIdOf(escrow, hito) {
+  if (escrow.length !== 56) throw new Error('escrow address must be 56 characters');
+  const h = Buffer.alloc(4);
+  h.writeUInt32BE(hito);
+  return createHash('sha256').update(Buffer.concat([Buffer.from(escrow, 'ascii'), h])).digest().readBigUInt64BE(0);
 }
 
 // Context of a payment period: sha256(crewGate ASCII || "period" || id as u64 big-endian), top byte zeroed.
