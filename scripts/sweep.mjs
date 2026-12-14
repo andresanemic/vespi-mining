@@ -33,8 +33,9 @@ const plainPattern = term => new RegExp((/^[\p{L}\p{N}]/u.test(term) ? '(?<![\\p
 
 const RULES = [];
 for (const [cls, terms] of Object.entries(PLAIN)) for (const t of terms) RULES.push({ cls, re: plainPattern(decode(t)) });
-// The interface audit's finding code, as a whole word, outside the lockfile (a package version contains it).
-RULES.push({ cls: 'audit', re: new RegExp('(?<![\\p{L}\\p{N}_-])' + decode('SS00') + '(?![\\p{L}\\p{N}_])', 'giu'), skip: path => path.endsWith('package-lock.json') });
+// The interface audit's finding code, as a whole word and in capitals (lowercase byte runs in binary keys are noise),
+// outside the lockfile (a package version contains it).
+RULES.push({ cls: 'audit', re: new RegExp('(?<![\\p{L}\\p{N}_-])' + decode('SS00') + '(?![\\p{L}\\p{N}_])', 'gu'), skip: path => path.endsWith('package-lock.json') });
 // Criterion codes of the private spec: BB- or CA- and two digits, VM- and exactly two (certificate ids have three).
 RULES.push({ cls: 'criterion-code', re: /(?<![\p{L}\p{N}_])(?:BB|CA)-\d{2}/gu });
 RULES.push({ cls: 'criterion-code', re: /(?<![\p{L}\p{N}_])VM-\d{2}(?!\d)/gu });
