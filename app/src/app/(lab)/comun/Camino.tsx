@@ -28,6 +28,8 @@ import { elegirVistaProgramas, useVistaProgramas, type VistaProgramas } from './
 import Ayuda from './Ayuda';
 import { irADestino } from './destinos';
 import { useMaqueta } from '../useMaqueta';
+import { useLang, type Lang } from '@/lib/i18n';
+import { mensaje } from '@/lib/lab/v2/mensajes';
 
 // La abeja minera, cada sticker en su lugar: saluda al llegar, mira el plazo cuando algo vence, lee
 // cuando hay un documento, espera el turno con la evaluación en curso, descansa con todo al día y muestra la medalla
@@ -41,6 +43,24 @@ export type Abeja = keyof typeof STICKERS;
 const rotulo: Record<Estacion['estado'], string> = {
   alcanzada: 'programa con certificado', actual: 'tu programa actual', siguiente: 'próximo programa', futura: 'programa futuro', 'sin-certificado': 'sin certificado propio',
 };
+const es = {
+  rotulo, tusProgramas: 'Tus programas', verCertificadoDe: (programa: string) => 'Ver certificado de ' + programa, verCertificado: 'Ver certificado',
+  sinCertificado: 'Sin certificado', enRuta: 'En ruta', porTipo: 'Por tipo', verProgramas: 'Ver los programas', tuGrupo: 'Tu grupo', persona: 'persona', personas: 'personas',
+  porPrograma: ', por programa', grupoPorPrograma: 'Tu grupo por programa', sinProgramas: (n: number) => n === 1 ? '1 persona aún sin programas' : `${n} personas aún sin programas`,
+  tuRuta: 'Tu ruta', personasPorPrograma: 'Personas por programa', personaSin: 'persona aún sin programas', personasSin: 'personas aún sin programas',
+  enEspera: (programa: string, quien: string, desde: string) => `Tu evaluación de ${programa} está con ${quien} desde el ${desde}.`, alDia: /^Estás al día\. ?/,
+  hola: 'Hola, ', llegaste: (nombre: string) => <>Llegaste a {nombre}</>, todoAlDia: 'Tienes todo al día.',
+};
+const en: typeof es = {
+  rotulo: { alcanzada: 'program with a certificate', actual: 'your current program', siguiente: 'next program', futura: 'future program', 'sin-certificado': 'no certificate of your own' },
+  tusProgramas: 'Your programs', verCertificadoDe: (programa: string) => 'See the ' + programa + ' certificate', verCertificado: 'See certificate',
+  sinCertificado: 'No certificate', enRuta: 'As a route', porTipo: 'By type', verProgramas: 'View the programs', tuGrupo: 'Your group', persona: 'person', personas: 'people',
+  porPrograma: ', by program', grupoPorPrograma: 'Your group by program', sinProgramas: (n: number) => n === 1 ? '1 person with no program yet' : `${n} people with no program yet`,
+  tuRuta: 'Your route', personasPorPrograma: 'People by program', personaSin: 'person with no program yet', personasSin: 'people with no program yet',
+  enEspera: (programa: string, quien: string, desde: string) => `Your ${programa} evaluation is with ${quien} since ${desde}.`, alDia: /^You are up to date\. ?/,
+  hola: 'Hi, ', llegaste: (nombre: string) => <>You reached {nombre}</>, todoAlDia: 'You are all up to date.',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
 
 // Catorce piezas repartidas en círculo; el ángulo y la distancia salen del índice, sin azar.
 const PIEZAS = Array.from({ length: 14 }, (_, i) => {
@@ -73,15 +93,17 @@ export function Escena({ titulo, abeja, celebrar, children, corta, alDia = false
  * programa (como lo define Francisco) y si la persona tiene certificado; con certificado, se abre. */
 export function ProgramasPorTipo({ personaId }: { personaId: string }) {
   const { estado, abrir } = useMaqueta();
-  return <ul role="list" aria-label="Tus programas" className="m2-programas-tipo">
+  const lang = useLang();
+  const t = COPY[lang];
+  return <ul role="list" aria-label={t.tusProgramas} className="m2-programas-tipo">
     {programasDe(personaId, estado).map(p => <li key={p.id} data-tiene={p.certificadoId ? true : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element -- emblema local de la marca, aprobado (arte/index.ts) */}
       <img src={EMBLEMAS[p.nombre]} alt="" width={56} height={56} decoding="async" />
       {/* Una línea que va sola en su pieza empieza con mayúscula. */}
-      <span className="m2-programa-texto"><strong>{p.nombre}</strong><small>{p.sentido.charAt(0).toUpperCase() + p.sentido.slice(1)}</small></span>
+      <span className="m2-programa-texto"><strong>{p.nombre}</strong><small>{mensaje(p.sentido, lang).charAt(0).toUpperCase() + mensaje(p.sentido, lang).slice(1)}</small></span>
       {p.certificadoId
-        ? <button type="button" className="m2-texto" onClick={() => abrir('certificado:' + p.certificadoId)} aria-label={'Ver certificado de ' + p.nombre}>Ver certificado</button>
-        : <span className="m2-programa-sin">Sin certificado</span>}
+        ? <button type="button" className="m2-texto" onClick={() => abrir('certificado:' + p.certificadoId)} aria-label={t.verCertificadoDe(p.nombre)}>{t.verCertificado}</button>
+        : <span className="m2-programa-sin">{t.sinCertificado}</span>}
     </li>)}
   </ul>;
 }
@@ -92,8 +114,9 @@ export function ProgramasPorTipo({ personaId }: { personaId: string }) {
  * dentro del panel de apariencia había que adivinar qué hacía. */
 function SelectorProgramas() {
   const vista = useVistaProgramas();
-  const opciones: [VistaProgramas, string][] = [['ruta', 'En ruta'], ['tipo', 'Por tipo']];
-  return <div className="m2-segmentado m2-selector-programas" role="radiogroup" aria-label="Ver los programas">
+  const t = COPY[useLang()];
+  const opciones: [VistaProgramas, string][] = [['ruta', t.enRuta], ['tipo', t.porTipo]];
+  return <div className="m2-segmentado m2-selector-programas" role="radiogroup" aria-label={t.verProgramas}>
     {opciones.map(([valor, texto]) => <label key={valor} data-activo={vista === valor || undefined}>
       <input type="radio" name="m2-vista-programas" value={valor} checked={vista === valor} onChange={() => elegirVistaProgramas(valor)} />
       <span>{texto}</span>
@@ -105,11 +128,12 @@ export function GrupoEnRuta() {
   const { estado, personaId } = useMaqueta();
   const alumnos = alumnosDe(personaId, estado) as Persona[];
   const vista = useVistaProgramas();
+  const t = COPY[useLang()];
   if (!alumnos.length) return null;
   const { porPrograma, sinPrograma } = conteoPorPrograma(alumnos.map(a => a.id), estado, vista);
   return <div className="m2-grupo-ruta" data-ancla="protagonista">
-    <p className="m2-camino-lugar"><strong>Tu grupo</strong><span>{cuenta(alumnos.length, 'persona', 'personas')}, por programa</span></p>
-    <ul role="list" aria-label="Tu grupo por programa" className="m2-conteo-programas">
+    <p className="m2-camino-lugar"><strong>{t.tuGrupo}</strong><span>{cuenta(alumnos.length, t.persona, t.personas)}{t.porPrograma}</span></p>
+    <ul role="list" aria-label={t.grupoPorPrograma} className="m2-conteo-programas">
     {ESTACIONES.map((id, i) => {
       const cuantos = porPrograma[i];
       return <li key={id} className="m2-estacion" data-estado={cuantos ? 'alcanzada' : 'futura'}>
@@ -120,7 +144,7 @@ export function GrupoEnRuta() {
       </li>;
     })}
     </ul>
-    {sinPrograma > 0 && <p className="m2-nota">{sinPrograma === 1 ? '1 persona aún sin programas' : `${sinPrograma} personas aún sin programas`}</p>}
+    {sinPrograma > 0 && <p className="m2-nota">{t.sinProgramas(sinPrograma)}</p>}
   </div>;
 }
 
@@ -132,6 +156,8 @@ export function Ruta({ personaId }: { personaId: string }) {
   const actual = lista.findIndex(e => e.estado === 'actual');
   const avance = (Math.max(actual, 0) / (ESTACIONES.length - 1)).toFixed(4);
   const [aviso, setAviso] = useState('');
+  const lang = useLang();
+  const t = COPY[lang];
   const ruta = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const nodo = ruta.current;
@@ -146,15 +172,15 @@ export function Ruta({ personaId }: { personaId: string }) {
   }, [avance]);
   function tocar(e: Estacion) {
     if (e.certificadoId) { setAviso(''); abrir('certificado:' + e.certificadoId); }
-    else setAviso(`${e.nombre} · ${e.sentido}.${e.falta ? ' ' + e.falta : ''}`);
+    else setAviso(`${e.nombre} · ${mensaje(e.sentido, lang)}.${e.falta ? ' ' + mensaje(e.falta, lang) : ''}`);
   }
   return <>
-    <ol ref={ruta} role="list" aria-label="Tu ruta" className="m2-ruta" data-avance={avance} style={{ '--ruta-avance': avance } as CSSProperties}>
+    <ol ref={ruta} role="list" aria-label={t.tuRuta} className="m2-ruta" data-avance={avance} style={{ '--ruta-avance': avance } as CSSProperties}>
       {lista.map(e => <li key={e.id} className="m2-estacion" data-estado={e.estado}>
         <button type="button" onClick={() => tocar(e)}>
           <span className="m2-estacion-nodo" aria-hidden="true">{(e.estado === 'alcanzada' || e.estado === 'actual') && <Check size={14} weight="bold" />}</span>
           <span className="m2-estacion-nombre">{e.nombre}</span>
-          <span className="sr-only">, {e.sentido}, {rotulo[e.estado]}</span>
+          <span className="sr-only">, {mensaje(e.sentido, lang)}, {t.rotulo[e.estado]}</span>
         </button>
       </li>)}
     </ol>
@@ -166,7 +192,8 @@ export function Ruta({ personaId }: { personaId: string }) {
 export function RutaArea({ area, soloRiel = false }: { area: Persona['area']; soloRiel?: boolean }) {
   const { estado } = useMaqueta();
   const conteo = porEstacion(estado, area);
-  const riel = <ul role="list" aria-label="Personas por programa" className="m2-conteo-programas">
+  const t = COPY[useLang()];
+  const riel = <ul role="list" aria-label={t.personasPorPrograma} className="m2-conteo-programas">
     {ESTACIONES.map((id, i) => <li key={id} className="m2-estacion" data-estado={conteo[id] ? 'alcanzada' : 'futura'}>
       <div>
         <strong className="m2-estacion-cifra">{conteo[id]}</strong>
@@ -176,7 +203,7 @@ export function RutaArea({ area, soloRiel = false }: { area: Persona['area']; so
   </ul>;
   if (soloRiel) return riel;
   return <section className="v-bloque" aria-labelledby="m2-etapas-area">
-    <div className="m2-con-ayuda"><h2 id="m2-etapas-area">Personas por programa</h2><Ayuda clave="etapa" /></div>
+    <div className="m2-con-ayuda"><h2 id="m2-etapas-area">{t.personasPorPrograma}</h2><Ayuda clave="etapa" /></div>
     <ul role="list" aria-labelledby="m2-etapas-area" className="m2-conteo-programas">
       {ESTACIONES.map((id, i) => <li key={id} className="m2-estacion" data-estado={conteo[id] ? 'alcanzada' : 'futura'}>
         <div>
@@ -185,7 +212,7 @@ export function RutaArea({ area, soloRiel = false }: { area: Persona['area']; so
         </div>
       </li>)}
     </ul>
-    {conteo.sinEstacion > 0 && <p className="m2-nota">{cuenta(conteo.sinEstacion, 'persona aún sin programas', 'personas aún sin programas')}</p>}
+    {conteo.sinEstacion > 0 && <p className="m2-nota">{cuenta(conteo.sinEstacion, t.personaSin, t.personasSin)}</p>}
   </section>;
 }
 
@@ -200,6 +227,9 @@ export default function CaminoOperador() {
     const reloj = window.setTimeout(() => { setCelebra(true); despachar({ tipo: 'celebrar' }); }, 0);
     return () => window.clearTimeout(reloj);
   }, [debe, despachar]);
+  const lang = useLang();
+  const t = COPY[lang];
+  const m = (texto: string) => mensaje(texto, lang);
   const { texto, etapas } = lugar(personaId, estado);
   const porTipo = useVistaProgramas() === 'tipo';
   const paso = proximoPaso(personaId, estado);
@@ -215,30 +245,30 @@ export default function CaminoOperador() {
   const estaAlDia = lista && !celebra && alDia(personaId, 'operador', estado, FECHA_MAQUETA);
   const enEspera = estaAlDia ? estado.recibos.filter(r => r.alumnoId === personaId).map(r => ({ r, manos: enManosDe(r, estado) })).find(x => x.manos && x.manos.rol !== 'operador') : undefined;
   const abeja: Abeja = estaAlDia ? 'pausa' : momento !== 'saludo' ? momento : destino.startsWith('renovar') ? 'plazo' : destino.startsWith('documento') ? 'lectura' : 'saludo';
-  const fraseAlDia = enEspera ? `Tu evaluación de ${enEspera.r.programa} está con ${nombre(enEspera.manos!.personaId)} desde el ${dia(enEspera.manos!.desde)}.` : paso.frase.replace(/^Estás al día\. ?/, '');
+  const fraseAlDia = enEspera ? t.enEspera(enEspera.r.programa, nombre(enEspera.manos!.personaId), dia(enEspera.manos!.desde, lang)) : m(paso.frase).replace(t.alDia, '');
   return <Escena titulo="m2-portada-titulo" abeja={enFranja && !celebra ? undefined : abeja} celebrar={celebra} alDia={estaAlDia}>
-    <h1 id="m2-portada-titulo" data-titulo-seccion data-ancla="titulo" tabIndex={-1}>Hola, <span className="m2-acento">{primerNombre(personaId)}</span></h1>
+    <h1 id="m2-portada-titulo" data-titulo-seccion data-ancla="titulo" tabIndex={-1}>{t.hola}<span className="m2-acento">{primerNombre(personaId)}</span></h1>
     <div className="m2-camino-cabecera">
-      {porTipo ? <p className="m2-camino-lugar"><strong>{lugarPorTipo(personaId, estado).texto}</strong></p>
-        : <p className="m2-camino-lugar"><strong>{texto}</strong>{/* El signo viaja con la última palabra y nunca queda solo en una línea, como en Beneficios. */}<span className="m2-junto m2-con-signo">{etapas}<Ayuda clave="etapa" /></span></p>}
+      {porTipo ? <p className="m2-camino-lugar"><strong>{m(lugarPorTipo(personaId, estado).texto)}</strong></p>
+        : <p className="m2-camino-lugar"><strong>{m(texto)}</strong>{/* El signo viaja con la última palabra y nunca queda solo en una línea, como en Beneficios. */}<span className="m2-junto m2-con-signo">{m(etapas)}<Ayuda clave="etapa" /></span></p>}
       <SelectorProgramas />
     </div>
     <div data-ancla="protagonista">{porTipo ? <ProgramasPorTipo personaId={personaId} /> : <Ruta personaId={personaId} />}</div>
     {/* La región existe desde el principio: un lector de pantalla anuncia el logro cuando el texto entra en ella. */}
     <p role="status" data-logro className={celebra && actual ? 'm2-camino-logro' : 'sr-only'}>
-      {celebra && actual && <><span className="m2-logro-sello" aria-hidden="true"><Check size={16} weight="bold" /></span>Llegaste a {actual.nombre}</>}
+      {celebra && actual && <><span className="m2-logro-sello" aria-hidden="true"><Check size={16} weight="bold" /></span>{t.llegaste(actual.nombre)}</>}
     </p>
     <div className="m2-camino-paso" data-ancla="accion">
     {estaAlDia ? <>
-      <p className="m2-camino-frase m2-al-dia">Tienes todo al día.</p>
+      <p className="m2-camino-frase m2-al-dia">{t.todoAlDia}</p>
       {fraseAlDia && <p className="m2-nota m2-camino-porque">{fraseAlDia}</p>}
     </> : <>
-      <p className="m2-camino-frase">{paso.frase}</p>
-      {porQue && <p className="m2-nota m2-camino-porque">{porQue}</p>}
+      <p className="m2-camino-frase">{m(paso.frase)}</p>
+      {porQue && <p className="m2-nota m2-camino-porque">{m(porQue)}</p>}
     </>}
     {paso.accion && !enEspera && <button type="button" className="mobile-action v-accion"
       onClick={() => paso.accion!.destino === 'solicitar' ? abrir('solicitar') : irADestino(paso.accion!.destino, ir, abrir)}>
-      {paso.accion.etiqueta}<CaretRight aria-hidden="true" size={18} />
+      {m(paso.accion.etiqueta)}<CaretRight aria-hidden="true" size={18} />
     </button>}
     </div>
   </Escena>;

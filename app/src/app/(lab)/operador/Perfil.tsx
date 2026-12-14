@@ -11,18 +11,35 @@ import TarjetaPersona from '../comun/TarjetaPersona';
 import { nombre } from '../formato';
 import Accesos from '../comun/Accesos';
 import { useMaqueta } from '../useMaqueta';
+import { useLang, type Lang } from '@/lib/i18n';
+import { etiqueta } from '@/lib/lab/v2/etiquetas';
+
+const es = {
+  evalua: 'Evalúa a tu instructor', promedio: (n: string) => ` · promedio ${n}`, laVen: '. Tu nota la ven tu instructor y la jefatura.',
+  actualizar: 'Actualizar evaluación', enviar: 'Enviar evaluación', calificacion: 'Calificación de 1,0 a 7,0', completa: 'Completa este campo.',
+  notaMal: 'Escribe una nota entre 1,0 y 7,0, con un decimal.', anotacion: 'Anotación', destacadas: 'Autorizaciones destacadas',
+  decimal: (n: string) => n.replace('.', ','),
+};
+const en: typeof es = {
+  evalua: 'Rate your instructor', promedio: (n: string) => ` · average ${n}`, laVen: '. Your instructor and the supervisor see your rating.',
+  actualizar: 'Update rating', enviar: 'Send rating', calificacion: 'Rating from 1.0 to 7.0', completa: 'Fill in this field.',
+  notaMal: 'Write a rating between 1.0 and 7.0, with one decimal.', anotacion: 'Comment', destacadas: 'Featured authorizations',
+  decimal: (n: string) => n,
+};
+const COPY: Record<Lang, typeof es> = { es, en };
 
 export function EvaluarInstructor() {
   const { estado, personaId, despachar } = useMaqueta();
+  const t = COPY[useLang()];
   const promedio = promedioInstructor(estado.evaluacionesInstructor, 'instructor');
   const propia = estado.evaluacionesInstructor.find(e => e.operadorId === personaId && e.instructorId === 'instructor');
   return <section className="m2-seccion" aria-labelledby="m2-evaluar-instructor">
-    <h2 id="m2-evaluar-instructor">Evalúa a tu instructor</h2>
-    <p className="m2-nota">{nombre('instructor')}{promedio !== null ? ` · promedio ${promedio.toFixed(1).replace('.', ',')}` : ''}. Tu nota la ven tu instructor y la jefatura.</p>
-    <Formulario key={propia?.fecha ?? 'nueva'} cancelar={false} accion={propia ? 'Actualizar evaluación' : 'Enviar evaluación'} campos={[
-      { id: 'calificacion', etiqueta: 'Calificación de 1,0 a 7,0', numero: { min: 1, max: 7, paso: .1 }, obligatorio: true, valor: propia ? String(propia.calificacion) : '',
-        validar: valor => { const n = Number(valor.replace(',', '.')); return !valor ? 'Completa este campo.' : n >= 1 && n <= 7 && Number.isInteger(Math.round(n * 100) / 10) ? undefined : 'Escribe una nota entre 1,0 y 7,0, con un decimal.'; } },
-      { id: 'anotacion', etiqueta: 'Anotación', multilinea: true, obligatorio: true, maximo: 280, valor: propia?.anotacion },
+    <h2 id="m2-evaluar-instructor">{t.evalua}</h2>
+    <p className="m2-nota">{nombre('instructor')}{promedio !== null ? t.promedio(t.decimal(promedio.toFixed(1))) : ''}{t.laVen}</p>
+    <Formulario key={propia?.fecha ?? 'nueva'} cancelar={false} accion={propia ? t.actualizar : t.enviar} campos={[
+      { id: 'calificacion', etiqueta: t.calificacion, numero: { min: 1, max: 7, paso: .1 }, obligatorio: true, valor: propia ? String(propia.calificacion) : '',
+        validar: valor => { const n = Number(valor.replace(',', '.')); return !valor ? t.completa : n >= 1 && n <= 7 && Number.isInteger(Math.round(n * 100) / 10) ? undefined : t.notaMal; } },
+      { id: 'anotacion', etiqueta: t.anotacion, multilinea: true, obligatorio: true, maximo: 280, valor: propia?.anotacion },
     ]} onGuardar={datos => despachar({ tipo: 'evaluarInstructor', calificacion: Math.round(Number(datos.calificacion.replace(',', '.')) * 10) / 10, anotacion: datos.anotacion })} />
   </section>;
 }
@@ -32,14 +49,15 @@ function Destacadas() {
   const { estado, personaId, despachar } = useMaqueta();
   const destacadas = estado.perfiles.find(p => p.personaId === personaId)?.destacadas ?? [];
   const pases = pasesActuales(estado).filter(p => p.personaId === personaId);
+  const lang = useLang();
   return <section className="v-bloque" aria-labelledby="m2-destacadas">
-    <h2 id="m2-destacadas">Autorizaciones destacadas</h2>
+    <h2 id="m2-destacadas">{COPY[lang].destacadas}</h2>
     <ul className="v-filas">{pases.map(p => {
       const recibo = estado.recibos.find(r => r.id === p.reciboId);
       if (!recibo) return null;
       return <li className="v-fila" key={p.reciboId}>
         <label className="v-fila-enlace m2-fila-casilla">
-          <span className="v-fila-texto"><strong>{recibo.equipo} · {recibo.programa}</strong></span>
+          <span className="v-fila-texto"><strong>{etiqueta('equipo', recibo.equipo, lang)} · {recibo.programa}</strong></span>
           <input type="checkbox" checked={destacadas.includes(recibo.id)}
             onChange={evento => despachar({ tipo: 'destacar', reciboId: recibo.id, activa: evento.target.checked })} />
         </label>

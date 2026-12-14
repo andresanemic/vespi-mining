@@ -15,8 +15,25 @@ import { veTrabajo } from '@/lib/lab/v2/permisos';
 import type { Material } from '@/lib/lab/v2/tipos';
 import { cuenta, dia, nombre, textoDestino } from './formato';
 import { useMaqueta } from './useMaqueta';
+import { useLang, type Lang } from '@/lib/i18n';
+import { mensaje } from '@/lib/lab/v2/mensajes';
 
-const pesoLegible = (bytes: number) => bytes > 1_000_000 ? (bytes / 1_000_000).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(bytes / 1000)) + ' KB';
+const pesoLegible = (bytes: number, lang: Lang = 'es') => bytes > 1_000_000 ? (lang === 'es' ? (bytes / 1_000_000).toFixed(1).replace('.', ',') : (bytes / 1_000_000).toFixed(1)) + ' MB' : Math.max(1, Math.round(bytes / 1000)) + ' KB';
+const es = {
+  confirmadaDe: 'Lectura confirmada: ', de: (n: number, total: number) => `${n} de ${total}`, falta: 'persona falta', faltan: 'personas faltan', y: 'Y ',
+  persona: 'persona', personas: 'personas', otrosGrupos: ' de otros grupos', publicado: (quien: string) => ` · publicado por ${quien} el `,
+  confirmada: 'Lectura confirmada', confirmar: 'Confirmar lectura', abreAntes: 'Abre el documento para poder confirmar la lectura.', formato: 'Formato',
+  subido: 'Archivo subido durante este recorrido. Existe solo en esta pestaña.', pdf: 'PDF: ', otraPestana: 'Abrir en otra pestaña', abrirPdf: 'Abrir PDF',
+  vistaPrevia: 'Vista previa: ', descargarWord: 'Descargar Word', descargar: 'Descargar · ',
+};
+const en: typeof es = {
+  confirmadaDe: 'Reading confirmed: ', de: (n: number, total: number) => `${n} of ${total}`, falta: 'person missing', faltan: 'people missing', y: 'And ',
+  persona: 'person', personas: 'people', otrosGrupos: ' from other groups', publicado: (quien: string) => ` · published by ${quien} on `,
+  confirmada: 'Reading confirmed', confirmar: 'Confirm reading', abreAntes: 'Open the document to be able to confirm the reading.', formato: 'Format',
+  subido: 'File uploaded during this tour. It exists only in this tab.', pdf: 'PDF: ', otraPestana: 'Open in another tab', abrirPdf: 'Open PDF',
+  vistaPrevia: 'Preview: ', descargarWord: 'Download Word', descargar: 'Download · ',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
 
 export function LecturaDocumento({ material }: { material: Material }) {
   const { estado, rol, personaId } = useMaqueta();
@@ -26,12 +43,13 @@ export function LecturaDocumento({ material }: { material: Material }) {
   const otras = faltan.length - conNombre.length;
   const confirmados = estado.lecturas[material.id]?.length ?? 0;
   const total = confirmados + faltan.length;
+  const t = COPY[useLang()];
   return <div className="m2-lectura">
-    <p className="m2-lectura-cifra">Lectura confirmada: <strong>{confirmados} de {total}</strong></p>
+    <p className="m2-lectura-cifra">{t.confirmadaDe}<strong>{t.de(confirmados, total)}</strong></p>
     <span className="m2-barra" aria-hidden="true"><span style={{ width: total ? `${(confirmados / total) * 100}%` : 0 }} /></span>
     {faltan.length > 0 && <details className="m2-faltan">
-      <summary>{cuenta(faltan.length, 'persona falta', 'personas faltan')}</summary>
-      <ul>{conNombre.map((id: string) => <li key={id}>{nombre(id)}</li>)}{otras > 0 && <li>{conNombre.length ? 'Y ' : ''}{cuenta(otras, 'persona', 'personas')} de otros grupos</li>}</ul>
+      <summary>{cuenta(faltan.length, t.falta, t.faltan)}</summary>
+      <ul>{conNombre.map((id: string) => <li key={id}>{nombre(id)}</li>)}{otras > 0 && <li>{conNombre.length ? t.y : ''}{cuenta(otras, t.persona, t.personas)}{t.otrosGrupos}</li>}</ul>
     </details>}
   </div>;
 }
@@ -48,6 +66,9 @@ export default function VisorMaterial({ material }: { material: Material }) {
   const esOperador = rol === 'operador';
   const subido = material.subido;
   const url = material.formatos[formato] ?? '';
+  const lang = useLang();
+  const t = COPY[lang];
+  const titulo = mensaje(material.titulo, lang);
   // En escritorio el PDF se muestra dentro de la app: verlo cuenta como abrirlo. En el teléfono hay que
   // tocar «Abrir PDF». El visor de Chrome no avisa con onLoad, así que antes de marcarlo se comprueba que el
   // archivo responde: un documento que no cargó no cuenta como abierto.
@@ -71,20 +92,20 @@ export default function VisorMaterial({ material }: { material: Material }) {
 
   return <article className="m2-documento" aria-labelledby={id + 'titulo'}>
     <header className="m2-documento-cabecera">
-      <h2 id={id + 'titulo'}>{material.titulo}</h2>
-      <p className="m2-nota">{textoDestino(material.destino)} · publicado por {nombre(material.autorId)} el <span className="m2-junto">{dia(material.publicadoEn)}</span></p>
+      <h2 id={id + 'titulo'}>{titulo}</h2>
+      <p className="m2-nota">{textoDestino(material.destino, lang)}{t.publicado(nombre(material.autorId))}<span className="m2-junto">{dia(material.publicadoEn, lang)}</span></p>
     </header>
 
     {esOperador && <div className="m2-confirmar">
-      {leido ? <p className="m2-etiqueta" data-tono="ok">Lectura confirmada</p> : <>
+      {leido ? <p className="m2-etiqueta" data-tono="ok">{t.confirmada}</p> : <>
         <button type="button" className="mobile-action" disabled={!abierto} aria-describedby={abierto ? undefined : id + 'ayuda'}
-          onClick={() => despachar({ tipo: 'confirmarLectura', id: material.id })}>Confirmar lectura</button>
-        {!abierto && <p id={id + 'ayuda'} className="m2-nota">Abre el documento para poder confirmar la lectura.</p>}
+          onClick={() => despachar({ tipo: 'confirmarLectura', id: material.id })}>{t.confirmar}</button>
+        {!abierto && <p id={id + 'ayuda'} className="m2-nota">{t.abreAntes}</p>}
       </>}
     </div>}
     {!esOperador && <LecturaDocumento material={material} />}
 
-    {formatos.length > 1 && <div role="tablist" aria-label="Formato" className="m2-pestanas">
+    {formatos.length > 1 && <div role="tablist" aria-label={t.formato} className="m2-pestanas">
       {formatos.map(f => <button key={f} id={id + f} type="button" role="tab" aria-selected={f === formato} tabIndex={f === formato ? 0 : -1}
         aria-controls={id + 'panel'} onClick={() => setFormato(f)} onKeyDown={evento => teclas(f, evento)}>
         {f === 'pdf' ? <FilePdf size={18} aria-hidden="true" /> : <FileDoc size={18} aria-hidden="true" />}{f === 'pdf' ? 'PDF' : 'Word'}
@@ -93,22 +114,22 @@ export default function VisorMaterial({ material }: { material: Material }) {
 
     <div id={id + 'panel'} role={formatos.length > 1 ? 'tabpanel' : undefined} aria-labelledby={formatos.length > 1 ? id + formato : undefined} className="m2-visor">
       {subido && !url ? <div className="m2-archivo">
-        <p><strong>{subido.nombre}</strong> · {pesoLegible(subido.bytes)}</p>
-        <p className="m2-nota">Archivo subido durante este recorrido. Existe solo en esta pestaña.</p>
+        <p><strong>{subido.nombre}</strong> · {pesoLegible(subido.bytes, lang)}</p>
+        <p className="m2-nota">{t.subido}</p>
       </div> : formato === 'pdf' ? <>
-        <iframe className="m2-visor-pdf" src={url} title={'PDF: ' + material.titulo} />
+        <iframe className="m2-visor-pdf" src={url} title={t.pdf + titulo} />
         <a className="mobile-text-action m2-abrir-pdf" href={url} target="_blank" rel="noopener" onClick={() => marcarAbierto(material.id)}>
-          <ArrowSquareOut size={20} aria-hidden="true" /><span className="m2-solo-escritorio">Abrir en otra pestaña</span><span className="m2-solo-movil">Abrir PDF</span>
+          <ArrowSquareOut size={20} aria-hidden="true" /><span className="m2-solo-escritorio">{t.otraPestana}</span><span className="m2-solo-movil">{t.abrirPdf}</span>
         </a>
       </> : <>
-        {material.formatos.vistaPrevia && <iframe className="m2-visor-word" src={material.formatos.vistaPrevia} title={'Vista previa: ' + material.titulo}
+        {material.formatos.vistaPrevia && <iframe className="m2-visor-word" src={material.formatos.vistaPrevia} title={t.vistaPrevia + titulo}
           onLoad={() => { if (esOperador) marcarAbierto(material.id); }} />}
         <a className="mobile-text-action" href={url} download onClick={() => marcarAbierto(material.id)}>
-          <DownloadSimple size={20} aria-hidden="true" />Descargar Word
+          <DownloadSimple size={20} aria-hidden="true" />{t.descargarWord}
         </a>
       </>}
       {subido && url && <a className="mobile-text-action" href={url} download={subido.nombre} onClick={() => marcarAbierto(material.id)}>
-        <DownloadSimple size={20} aria-hidden="true" />Descargar · {pesoLegible(subido.bytes)}
+        <DownloadSimple size={20} aria-hidden="true" />{t.descargar}{pesoLegible(subido.bytes, lang)}
       </a>}
     </div>
   </article>;

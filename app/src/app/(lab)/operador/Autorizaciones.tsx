@@ -10,9 +10,16 @@ import Titulo from '../comun/Titulo';
 import ImagenCertificado from '../comun/ImagenCertificado';
 import { dia, textoVigencia } from '../formato';
 import { useMaqueta } from '../useMaqueta';
+import { useLang, type Lang } from '@/lib/i18n';
+
+const es = { titulo: 'Autorizaciones', anuladoEl: 'Anulado el ', validadoEl: 'Validado el ', pedida: 'Renovación pedida', renovar: 'Renovar', nada: 'Todavía no tienes autorizaciones.' };
+const en: typeof es = { titulo: 'Authorizations', anuladoEl: 'Revoked on ', validadoEl: 'Validated on ', pedida: 'Renewal requested', renovar: 'Renew', nada: 'You have no authorizations yet.' };
+const COPY: Record<Lang, typeof es> = { es, en };
 
 export default function Autorizaciones() {
   const { estado, personaId, abrir } = useMaqueta();
+  const lang = useLang();
+  const t = COPY[lang];
   const pases = pasesActuales(estado).filter(p => p.personaId === personaId);
   const certificados = estado.recibos
     .filter(r => r.alumnoId === personaId && !siguienteRol(r) && !estado.cierres.some(c => c.reciboId === r.id))
@@ -24,13 +31,13 @@ export default function Autorizaciones() {
       || (a.pase && b.pase ? a.pase.vence.localeCompare(b.pase.vence) : 0)
       || (b.recibo.pasos[2].fecha ?? '').localeCompare(a.recibo.pasos[2].fecha ?? '') || b.recibo.numero.localeCompare(a.recibo.numero));
   return <>
-    <Titulo>Autorizaciones</Titulo>
+    <Titulo>{t.titulo}</Titulo>
     {certificados.length ? <ul className="m2-certificados">{certificados.map(({ recibo, pase, anulado }) => {
-      const vigencia = pase ? textoVigencia(pase.vence) : null;
+      const vigencia = pase ? textoVigencia(pase.vence, lang) : null;
       // El estado en palabras: el anulado lo dice con su fecha, como la verificación; el que da la autorización, su
       // vigencia; uno cuya autorización ya la da otro certificado del mismo equipo, la fecha en que se validó.
-      const texto = anulado ? 'Anulado el ' + (anulado.fecha ? dia(anulado.fecha) : '')
-        : vigencia ? vigencia.texto : 'Validado el ' + dia(recibo.pasos[2].fecha!);
+      const texto = anulado ? t.anuladoEl + (anulado.fecha ? dia(anulado.fecha, lang) : '')
+        : vigencia ? vigencia.texto : t.validadoEl + dia(recibo.pasos[2].fecha!, lang);
       const renovar = vigencia && vigencia.estado !== 'vigente';
       return <li key={recibo.id} data-anulado={anulado ? true : undefined}>
         <button type="button" className="m2-certificado-abrir" onClick={() => abrir('certificado:' + recibo.id)}>
@@ -39,10 +46,10 @@ export default function Autorizaciones() {
         <p className="m2-certificado-estado">
           <span>{texto}</span>
           {renovar && (renovacionAbierta(estado, personaId, recibo.id)
-            ? <span className="m2-certificado-pedida">Renovación pedida</span>
-            : <button type="button" className="mobile-text-action" onClick={() => abrir('renovar:' + recibo.id)}>Renovar</button>)}
+            ? <span className="m2-certificado-pedida">{t.pedida}</span>
+            : <button type="button" className="mobile-text-action" onClick={() => abrir('renovar:' + recibo.id)}>{t.renovar}</button>)}
         </p>
       </li>;
-    })}</ul> : <p className="v-vacio">Todavía no tienes autorizaciones.</p>}
+    })}</ul> : <p className="v-vacio">{t.nada}</p>}
   </>;
 }

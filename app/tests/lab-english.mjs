@@ -50,7 +50,7 @@ const FRECUENTES = `de del la las el los que y en con para por una unos unas tu 
   todas nada nadie otro otra otros otras cada entre sobre fecha dias dia mes semana tiene tienes puedes puede ver hace
   hacer quien quienes cual donde porque pues solo nuevo nueva nuevos nuevas solicitud solicitudes certificado
   certificados firma firmas firmar firmado firmada equipo equipos grupo grupos programa programas persona personas
-  operador operadora jefatura instructora alumno alumnos alumna area areas vigente vigentes vencida vence pendiente
+  operador operadora jefatura instructora alumno alumnos alumna vigente vigentes vencida vence pendiente
   pendientes ninguna ninguno sigue siguiente volver cerrar abrir guardar enviar elige escribe revisa ir inicio perfil
   validar validado validada anulado anulada revisada correo codigo entrar usar otro ene abr ago dic enero febrero marzo
   abril mayo junio julio agosto septiembre octubre noviembre diciembre lunes martes miercoles jueves viernes sabado
@@ -98,8 +98,11 @@ async function espanol(pagina, raices = ['body']) {
     return [...hallazgos];
   }, { raices, permitidas: PERMITIDAS, frecuentes: FRECUENTES });
 }
+// EN_INVENTARIO=1 lists every finding of a case instead of stopping at the first screen: for building, not for the record.
+const inventario = process.env.EN_INVENTARIO === '1';
 async function sinEspanol(pagina, donde, raices) {
   const hallados = await espanol(pagina, raices);
+  if (inventario) { for (const h of hallados) console.log(`INV ${donde} | ${h}`); return; }
   assert.deepEqual(hallados, [], `Spanish in English, ${donde}:\n  ${hallados.join('\n  ')}`);
 }
 
@@ -145,37 +148,45 @@ const SECCIONES = {
 };
 const CAPA = { operador: '(b)', instructor: '(c)', jefatura: '(d)' };
 
-/** Every sheet a section opens: each row, text action or link in the section is tried once; a click that puts a sheet
- * in the address is a sheet. Two of each kind are kept, so the walk stays short and still sees each kind. */
+/** Every sheet a section opens, checked where it opens: each row, text action or link of the section is clicked once;
+ * a click that opens a sheet (by address or by the screen's own state) is checked as it is and after submitting its
+ * forms as they are, and then closed. Two sheets of each kind are enough to see each kind. */
 async function hojasDe(pagina, origen, rol, seccion) {
+  const marcar = () => pagina.locator('.m2-main').evaluate(main => [...main.querySelectorAll('button, a[href^="?"], label.m2-subir')]
+    .filter(n => n.getClientRects().length && !n.closest('dialog, aside.m2-bienvenida, details:not([open]) > :not(summary)') && !n.disabled && n.getAttribute('type') !== 'submit')
+    .map((n, i) => { n.setAttribute('data-en-candidato', String(i)); return String(i); }));
   await abrir(pagina, origen, en(`rol=${rol}&seccion=${seccion}`));
   await yaLaConoce(pagina);
-  const candidatos = await pagina.locator('.m2-main').evaluate(main => [...main.querySelectorAll('button, a[href^="?"]')]
-    .filter(n => n.getClientRects().length && !n.closest('dialog, aside.m2-bienvenida') && !n.disabled && n.getAttribute('type') !== 'submit')
-    .map((n, i) => { n.setAttribute('data-en-candidato', String(i)); return String(i); }));
+  const candidatos = await marcar();
   const vistos = new Map();
-  const hojas = [];
+  const vistas = [];
   for (const id of candidatos) {
     const nodo = pagina.locator(`[data-en-candidato="${id}"]`);
-    if (!(await nodo.count()) || !(await nodo.isVisible())) continue;
-    await nodo.click({ trial: false }).catch(() => {});
+    if (!(await nodo.count()) || !(await nodo.isVisible().catch(() => false))) continue;
+    const etiqueta = (await nodo.innerText().catch(() => '')).trim().slice(0, 30);
+    await nodo.click({ timeout: 3000 }).catch(() => {});
     await dosCuadros(pagina);
-    const detalle = new URL(pagina.url()).searchParams.get('detalle');
-    if (detalle && await pagina.locator('dialog[open]').count()) {
-      const tipo = detalle.split(':')[0];
-      if ((vistos.get(tipo) ?? 0) < 2) { vistos.set(tipo, (vistos.get(tipo) ?? 0) + 1); hojas.push(detalle); }
-      await cerrarHoja(pagina);
+    const hoja = pagina.locator('dialog[open]');
+    if (await hoja.count()) {
+      const detalle = new URL(pagina.url()).searchParams.get('detalle');
+      const tipo = detalle ? detalle.split(':')[0] : 'estado:' + etiqueta;
+      if ((vistos.get(tipo) ?? 0) < 2) {
+        vistos.set(tipo, (vistos.get(tipo) ?? 0) + 1);
+        const donde = `${rol} · ${seccion} · sheet ${detalle ?? '«' + etiqueta + '»'}`;
+        vistas.push(donde);
+        await sinEspanol(pagina, donde);
+        await erroresDe(pagina, donde);
+      }
+      for (let i = 0; i < 3 && await pagina.locator('dialog[open]').count(); i++) await cerrarHoja(pagina);
     }
     // A click that left the section (a row that leads elsewhere) comes back.
     const ahora = new URL(pagina.url()).searchParams;
     if ((ahora.get('seccion') ?? 'inicio') !== seccion || ahora.get('rol') !== rol) {
       await abrir(pagina, origen, en(`rol=${rol}&seccion=${seccion}`));
-      await pagina.locator('.m2-main').evaluate(main => [...main.querySelectorAll('button, a[href^="?"]')]
-        .filter(n => n.getClientRects().length && !n.closest('dialog, aside.m2-bienvenida') && !n.disabled && n.getAttribute('type') !== 'submit')
-        .forEach((n, i) => n.setAttribute('data-en-candidato', String(i))));
+      await marcar();
     }
   }
-  return hojas;
+  return vistas;
 }
 
 // ── (a) The frame, sign-in, selector and what is shared ───────────────────────────────────────────────────────────
@@ -330,18 +341,17 @@ for (const [rol, secciones] of Object.entries(SECCIONES)) {
     }
   });
   caso(`${CAPA[rol]} ${rol}: every sheet a section opens, in English, with its form errors`, [390], async (pagina, origen) => {
-    const hojas = new Set();
-    for (const seccion of secciones) for (const h of await hojasDe(pagina, origen, rol, seccion)) hojas.add(`${seccion}|${h}`);
-    for (const extra of { operador: ['instruccion|solicitar', 'perfil|guia', 'perfil|beneficios'], instructor: ['inicio|guia', 'inicio|senales'], jefatura: ['inicio|guia', 'inicio|senales'] }[rol]) hojas.add(extra);
-    assert.ok(hojas.size > 2, `${rol}: the walk found sheets (${[...hojas].join(', ')})`);
-    for (const clave of hojas) {
-      const [seccion, detalle] = clave.split('|');
-      await abrir(pagina, origen, en(`rol=${rol}&seccion=${seccion}&detalle=${encodeURIComponent(detalle)}`));
+    const vistas = [];
+    for (const seccion of secciones) vistas.push(...await hojasDe(pagina, origen, rol, seccion));
+    // The sheets that open from the header menu or from a signal, not from a row of a section.
+    for (const [seccion, detalle] of { operador: [['perfil', 'beneficios'], ['inicio', 'guia']], instructor: [['inicio', 'guia'], ['inicio', 'senales']], jefatura: [['inicio', 'guia'], ['inicio', 'senales']] }[rol]) {
+      await abrir(pagina, origen, en(`rol=${rol}&seccion=${seccion}&detalle=${detalle}`));
       await yaLaConoce(pagina);
       if (!(await pagina.locator('dialog[open]').count())) continue;
+      vistas.push(detalle);
       await sinEspanol(pagina, `${rol} · ${seccion} · sheet ${detalle}`);
-      await erroresDe(pagina, `${rol} · ${seccion} · sheet ${detalle}`);
     }
+    assert.ok(vistas.length > 3, `${rol}: the walk found sheets (${vistas.join(', ')})`);
   });
   caso(`${CAPA[rol]} ${rol}: at 320 no word is cut in English`, [320], async (pagina, origen) => {
     for (const seccion of secciones) {
@@ -377,6 +387,24 @@ caso('(b) operator requests an evaluation and signs, in English', [390, 1440], a
     await pagina.waitForTimeout(2600);
     await sinEspanol(pagina, 'request, after signing');
   }
+});
+
+caso('(b) a signature in progress is recorded once when the language changes mid-signature', [390, 1440], async (pagina, origen) => {
+  await abrir(pagina, origen, 'lang=es&rol=operador&seccion=instruccion&detalle=solicitar');
+  const hoja = pagina.locator('dialog[open]');
+  await hoja.locator('form button[type="submit"]').click();
+  const firmar = hoja.locator('[data-revisar-firma]');
+  await firmar.waitFor();
+  const hechos = () => pagina.evaluate(() => { const g = JSON.parse(sessionStorage.getItem('vespi-mineria-v2-1') ?? 'null'); return ((g?.estado ?? g)?.hechos ?? []).filter(h => h.tipo === 'pedida').length; });
+  const antes = await hechos();
+  await firmar.click();
+  // The same store the selector writes; the sheet is modal, so the change comes the way another tab would send it.
+  await pagina.evaluate(() => { localStorage.setItem('vespi-lang', 'en'); window.dispatchEvent(new Event('vespi-lang-change')); });
+  await pagina.waitForFunction(() => !document.querySelector('[data-revisar-firma]'), null, { timeout: 5000 });
+  await pagina.waitForTimeout(600);
+  assert.equal(await hechos(), antes + 1, 'the request was signed once');
+  assert.equal(new URL(pagina.url()).searchParams.get('detalle')?.split(':')[0], 'certificado', 'the sheet moved on to the request');
+  await sinEspanol(pagina, 'the request after a mid-signature switch', ['dialog[open]']);
 });
 
 caso('(c) instructor accepts, records the steps and certifies, in English', [390, 1440], async (pagina, origen) => {
