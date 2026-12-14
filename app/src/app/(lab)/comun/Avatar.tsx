@@ -8,6 +8,8 @@ import { useId, useRef, useState } from 'react';
 import { ARQUETIPOS } from '@/lib/lab/v2/estado';
 import type { Rol } from '@/lib/lab/three-step';
 import Hoja from '../Hoja';
+import { useLang } from '@/lib/i18n';
+import { mensaje } from '@/lib/lab/v2/mensajes';
 import { persona as buscarPersona } from '../formato';
 import { useMaqueta } from '../useMaqueta';
 
@@ -60,16 +62,18 @@ export function HojaAvatar({ personaId, onCerrar }: { personaId: string; onCerra
   // Si la persona elige otra foto mientras la anterior se reduce, solo cuenta la última.
   const turno = useRef(0);
   const [leyendo, setLeyendo] = useState(false);
-  return <Hoja titulo="Imagen de perfil" animar onCerrar={onCerrar}>
-    <div className="m2-avatares" role="group" aria-label="Elegir una imagen">
+  const lang = useLang();
+  const es = lang === 'es';
+  return <Hoja titulo={es ? 'Imagen de perfil' : 'Profile picture'} animar onCerrar={onCerrar}>
+    <div className="m2-avatares" role="group" aria-label={es ? 'Elegir una imagen' : 'Choose a picture'}>
       {ARQUETIPOS.map(([clave, , etiqueta]) => <button key={clave} type="button" aria-pressed={actual === clave} onClick={() => elegir(clave)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- sticker local de la marca */}
         <img src={rutaArquetipo(clave)} alt="" width={72} height={72} loading="lazy" decoding="async" />
-        <span>{etiqueta}</span>
+        <span>{mensaje(etiqueta, lang)}</span>
       </button>)}
     </div>
     <div className="m2-acciones">
-      <label className="m2-secundario m2-subir" htmlFor={id} aria-busy={leyendo || undefined}><Camera size={20} aria-hidden="true" />{leyendo ? 'Preparando la foto' : 'Subir una foto'}</label>
+      <label className="m2-secundario m2-subir" htmlFor={id} aria-busy={leyendo || undefined}><Camera size={20} aria-hidden="true" />{leyendo ? (es ? 'Preparando la foto' : 'Preparing the photo') : (es ? 'Subir una foto' : 'Upload a photo')}</label>
       <input id={id} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp"
         onChange={async evento => {
           const archivo = evento.target.files?.[0];

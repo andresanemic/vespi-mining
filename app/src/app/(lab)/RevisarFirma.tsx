@@ -6,13 +6,24 @@
 // El botón pasa a anillo mientras corre la firma y no muestra éxito antes de tiempo (botón de firma con
 // anillo de V1/ReciboTresPasos.tsx, .v-anillo de shell.css).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLang, type Lang } from '@/lib/i18n';
 import { ABEJAS } from './arte';
 import Hoja from './Hoja';
 import { useMaqueta } from './useMaqueta';
 
 export type DatoFirma = { etiqueta: string; valor: ReactNode };
 
-export default function RevisarFirma({ titulo = 'Revisar antes de firmar', frase, datos, sobre, quienVe, boton = 'Firmar', onConfirmar, onCerrar, extra }: {
+const es = {
+  titulo: 'Revisar antes de firmar', boton: 'Firmar', queFirmas: 'Qué firmas', queda: 'Lo que queda firmado', sobre: 'Sobre esta firma',
+  revisado: 'Lo que firmas será revisado.', firmando: 'Firmando', registrada: 'Firma registrada', cancelar: 'Cancelar',
+};
+const en: typeof es = {
+  titulo: 'Review before signing', boton: 'Sign', queFirmas: 'What you sign', queda: 'What stays signed', sobre: 'About this signature',
+  revisado: 'What you sign will be reviewed.', firmando: 'Signing', registrada: 'Signature recorded', cancelar: 'Cancel',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
+
+export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, quienVe, boton: botonDado, onConfirmar, onCerrar, extra }: {
   titulo?: string;
   frase: string;
   datos: DatoFirma[];
@@ -25,6 +36,9 @@ export default function RevisarFirma({ titulo = 'Revisar antes de firmar', frase
   extra?: ReactNode;
 }) {
   const { setFirmando } = useMaqueta();
+  const t = COPY[useLang()];
+  const titulo = tituloDado ?? t.titulo;
+  const boton = botonDado ?? t.boton;
   const [fase, setFase] = useState<'revision' | 'firmando' | 'hecha'>('revision');
   const enCurso = useRef(false);
   const hecha = useRef(false);
@@ -56,25 +70,25 @@ export default function RevisarFirma({ titulo = 'Revisar antes de firmar', frase
       {/* eslint-disable-next-line @next/next/no-img-element -- sticker local de la marca, aprobado (arte/index.ts): «antes de firmar» */}
       <img src={ABEJAS.firma} alt="" width={64} height={64} decoding="async" />
       <div className="m2-consecuencia">
-        <p className="m2-firma-rotulo" id="m2-que-firmas">Qué firmas</p>
+        <p className="m2-firma-rotulo" id="m2-que-firmas">{t.queFirmas}</p>
         <blockquote aria-labelledby="m2-que-firmas">{frase}</blockquote>
       </div>
     </div>
-    <dl className="m2-firma-datos" aria-label="Lo que queda firmado">
+    <dl className="m2-firma-datos" aria-label={t.queda}>
       {datos.map(({ etiqueta, valor }) => <div key={etiqueta}><dt>{etiqueta}</dt><dd>{valor}</dd></div>)}
     </dl>
-    <details className="v-consecuencia-ayuda m2-sobre"><summary>Sobre esta firma</summary><p>{sobre}</p></details>
+    <details className="v-consecuencia-ayuda m2-sobre"><summary>{t.sobre}</summary><p>{sobre}</p></details>
     <p className="m2-nota">{quienVe}</p>
     {/* «No puede, sino que será»: se avisa en cada firma. */}
-    <p className="m2-aviso-revision">Lo que firmas será revisado.</p>
+    <p className="m2-aviso-revision">{t.revisado}</p>
     {extra}
-    <p className="sr-only" role="status">{fase === 'firmando' ? 'Firmando' : fase === 'hecha' ? 'Firma registrada' : ''}</p>
+    <p className="sr-only" role="status">{fase === 'firmando' ? t.firmando : fase === 'hecha' ? t.registrada : ''}</p>
     <div className="m2-acciones">
       <button type="button" className="mobile-action m2-boton-firma" data-revisar-firma disabled={fase !== 'revision'}
         aria-busy={fase === 'firmando' || undefined} onClick={firmar}>
-        {fase === 'firmando' ? 'Firmando' : fase === 'hecha' ? 'Firma registrada' : boton}
+        {fase === 'firmando' ? t.firmando : fase === 'hecha' ? t.registrada : boton}
       </button>
-      <button type="button" className="mobile-text-action" data-cerrar-hoja disabled={fase === 'firmando'}>Cancelar</button>
+      <button type="button" className="mobile-text-action" data-cerrar-hoja disabled={fase === 'firmando'}>{t.cancelar}</button>
     </div>
   </Hoja>;
 }

@@ -3,6 +3,7 @@
 // Elige la pantalla según rol y sección, y la hoja según ?detalle=. Una sección desconocida vuelve al
 // Inicio del rol.
 import { useEffect, type ReactNode } from 'react';
+import { useLang, type Lang } from '@/lib/i18n';
 import { pedidoAbierto, buscarCertificado } from '@/lib/lab/v2/estado';
 import HojaCertificado from './comun/HojaCertificado';
 import SolicitarEvaluacion from './comun/SolicitarEvaluacion';
@@ -35,8 +36,14 @@ function PerfilJefatura() {
   return <><TarjetaPersona personaId={personaId} /><FichaPersona personaId={personaId} /></>;
 }
 
+const COPY: Record<Lang, { sinAcceso: string; sinAccesoTexto: string; documento: string }> = {
+  es: { sinAcceso: 'Sin acceso', sinAccesoTexto: 'No tienes acceso a este registro.', documento: 'Documento' },
+  en: { sinAcceso: 'No access', sinAccesoTexto: 'You do not have access to this record.', documento: 'Document' },
+};
+
 export function HojaDetalle() {
   const { estado, rol, personaId, detalle, abrir, aMano } = useMaqueta();
+  const t = COPY[useLang()];
   if (!detalle || !rol) return null;
   const cerrar = () => abrir(null);
   const corte = detalle.indexOf(':');
@@ -45,7 +52,7 @@ export function HojaDetalle() {
   // Lo que se abre por URL pasa por los mismos permisos que las listas: un identificador ajeno no muestra
   // el registro. La verificación pública de un certificado es otra vista y sigue abierta.
   const actor = { rol, personaId };
-  const sinAcceso = <Hoja titulo="Sin acceso" animar={aMano} onCerrar={cerrar}><p>No tienes acceso a este registro.</p></Hoja>;
+  const sinAcceso = <Hoja titulo={t.sinAcceso} animar={aMano} onCerrar={cerrar}><p>{t.sinAccesoTexto}</p></Hoja>;
   if ((tipo === 'certificado' || tipo === 'sellado' || tipo === 'renovar') && id && !puedeAbrir(actor, 'certificado', id, estado)) return sinAcceso;
   if ((tipo === 'validar' || tipo === 'revisar') && id && !puedeAbrir(actor, 'validar', id, estado)) return sinAcceso;
   if (tipo === 'alumno' && id && !puedeAbrir(actor, 'alumno', id, estado)) return sinAcceso;
@@ -63,7 +70,7 @@ export function HojaDetalle() {
   if (tipo === 'alumno' && id && rol === 'instructor') return <FichaAlumno key={id} alumnoId={id} onCerrar={cerrar} />;
   if (tipo === 'documento' && id) {
     const material = estado.materiales.find(m => m.id === id);
-    return material ? <Hoja titulo="Documento" ancho="amplio" animar={aMano} onCerrar={cerrar}><VisorMaterial material={material} /></Hoja> : null;
+    return material ? <Hoja titulo={t.documento} ancho="amplio" animar={aMano} onCerrar={cerrar}><VisorMaterial material={material} /></Hoja> : null;
   }
   return null;
 }

@@ -4,6 +4,7 @@
 // Portado de V1/Formulario.tsx:1-100 (validación al salir del campo y al enviar, foco al único
 // campo con error o al resumen). Cambios: clases m2-, fecha con <input type="date">, sin envío diferido.
 import { useEffect, useId, useRef, useState } from 'react';
+import { useLang, type Lang } from '@/lib/i18n';
 
 export type Campo = {
   id: string; etiqueta: string; valor?: string; opciones?: readonly { valor: string; texto: string }[] | readonly string[];
@@ -11,17 +12,28 @@ export type Campo = {
   maximo?: number; ayuda?: string; validar?: (valor: string) => string | undefined;
 };
 
+const es = {
+  completa: 'Completa este campo.', porCorregir: 'Campos por corregir', revisa: 'Revisa estos campos', opcional: ' (opcional)',
+  elige: 'Elige una opción', cancelar: 'Cancelar',
+};
+const en: typeof es = {
+  completa: 'Fill in this field.', porCorregir: 'Fields to fix', revisa: 'Check these fields', opcional: ' (optional)',
+  elige: 'Choose an option', cancelar: 'Cancel',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
+
 export default function Formulario({ campos, accion, onGuardar, cancelar = true }: {
   campos: Campo[]; accion: string; onGuardar: (datos: Record<string, string>) => boolean | void; cancelar?: boolean;
 }) {
   const prefijo = useId();
+  const t = COPY[useLang()];
   const [errores, setErrores] = useState<Record<string, string | undefined>>({});
   const [intentos, setIntentos] = useState(0);
   const resumen = useRef<HTMLDivElement>(null);
   const invalidos = campos.filter(campo => errores[campo.id]);
   useEffect(() => { if (intentos) resumen.current?.focus(); }, [intentos]);
   const validar = (campo: Campo, valor: string) => campo.validar?.(valor) ??
-    (campo.obligatorio && !valor.trim() ? 'Completa este campo.' : undefined);
+    (campo.obligatorio && !valor.trim() ? t.completa : undefined);
 
   return <form className="m2-formulario" noValidate onSubmit={evento => {
     evento.preventDefault();
@@ -36,8 +48,8 @@ export default function Formulario({ campos, accion, onGuardar, cancelar = true 
     }
     onGuardar(datos);
   }}>
-    {intentos > 0 && invalidos.length > 1 && <div className="m2-resumen-errores" ref={resumen} role="group" aria-label="Campos por corregir" tabIndex={-1}>
-      <strong>Revisa estos campos</strong>
+    {intentos > 0 && invalidos.length > 1 && <div className="m2-resumen-errores" ref={resumen} role="group" aria-label={t.porCorregir} tabIndex={-1}>
+      <strong>{t.revisa}</strong>
       <ul>{invalidos.map(campo => <li key={campo.id}><a className="m2-texto" href={'#' + prefijo + campo.id} onClick={evento => {
         evento.preventDefault(); document.getElementById(prefijo + campo.id)?.focus();
       }}>{campo.etiqueta}</a></li>)}</ul>
@@ -55,8 +67,8 @@ export default function Formulario({ campos, accion, onGuardar, cancelar = true 
         },
       };
       return <div className="m2-campo" key={campo.id}>
-        <label htmlFor={id}>{campo.etiqueta}{!campo.obligatorio && <span className="m2-nota"> (opcional)</span>}</label>
-        {campo.opciones ? <select {...props}><option value="">Elige una opción</option>
+        <label htmlFor={id}>{campo.etiqueta}{!campo.obligatorio && <span className="m2-nota">{t.opcional}</span>}</label>
+        {campo.opciones ? <select {...props}><option value="">{t.elige}</option>
           {campo.opciones.map(o => typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.valor} value={o.valor}>{o.texto}</option>)}</select>
           : campo.multilinea ? <textarea {...props} rows={3} maxLength={campo.maximo} />
             : campo.fecha ? <input {...props} type="date" />
@@ -68,7 +80,7 @@ export default function Formulario({ campos, accion, onGuardar, cancelar = true 
     })}
     <div className="m2-acciones">
       <button type="submit" className="mobile-action">{accion}</button>
-      {cancelar && <button type="button" className="mobile-text-action" data-cerrar-hoja>Cancelar</button>}
+      {cancelar && <button type="button" className="mobile-text-action" data-cerrar-hoja>{t.cancelar}</button>}
     </div>
   </form>;
 }

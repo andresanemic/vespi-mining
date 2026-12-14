@@ -13,6 +13,9 @@ import { ESTACIONES, lugar, lugarDe, lugarPorTipo } from '@/lib/lab/v2/camino';
 import { programasV2 } from '@/lib/lab/v2/datos';
 import { datosTarjeta, textoHojaTarjeta, type Tarjeta } from '@/lib/lab/v2/tarjeta';
 import { EMBLEMAS } from '../arte';
+import { useLang, type Lang } from '@/lib/i18n';
+import { etiqueta } from '@/lib/lab/v2/etiquetas';
+import { mensaje } from '@/lib/lab/v2/mensajes';
 import { cargar, dibujarMarco, dibujarPiezas, dibujarTitulo, lienzoDeTarjeta, terminar } from './lienzo';
 import Hoja from '../Hoja';
 import { useMaqueta } from '../useMaqueta';
@@ -37,12 +40,25 @@ async function dibujar(tarjeta: Tarjeta, lugar: string): Promise<Blob> {
 
 const nombreArchivo = (nombre: string) => 'tarjeta-' + nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
 
+const es = {
+  tuTarjeta: 'Tu tarjeta', tarjetaDe: (nombre: string) => 'Tarjeta de ' + nombre, medallas: 'Medallas', descargarTarjeta: 'Descargar tarjeta',
+  cambiarImagen: 'Cambiar imagen', descargar: 'Descargar', error: 'No se pudo crear la imagen. Inténtalo de nuevo.',
+};
+const en: typeof es = {
+  tuTarjeta: 'Your card', tarjetaDe: (nombre: string) => nombre + '’s card', medallas: 'Medals', descargarTarjeta: 'Download card',
+  cambiarImagen: 'Change picture', descargar: 'Download', error: 'The image could not be created. Try again.',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
+
 export default function TarjetaPersona({ personaId }: { personaId: string }) {
   const { estado, personaId: propia } = useMaqueta();
   const [hoja, setHoja] = useState<'imagen' | 'descargar' | null>(null);
   const [error, setError] = useState('');
   const [ocupada, setOcupada] = useState(false);
   const porTipo = useVistaProgramas() === 'tipo';
+  const lang = useLang();
+  const t = COPY[lang];
+  const m = (texto: string) => mensaje(texto, lang);
   const tarjeta = datosTarjeta(personaId, estado);
   if (!tarjeta) return null;
   const esPropia = personaId === propia;
@@ -63,39 +79,39 @@ export default function TarjetaPersona({ personaId }: { personaId: string }) {
       window.setTimeout(() => URL.revokeObjectURL(enlace.href), 4000);
       setHoja(null);
     } catch {
-      setError('No se pudo crear la imagen. Inténtalo de nuevo.');
+      setError(t.error);
     } finally { setOcupada(false); }
   }
-  return <section className="m2-tarjeta-persona" aria-label={esPropia ? 'Tu tarjeta' : 'Tarjeta de ' + tarjeta.nombre}>
+  return <section className="m2-tarjeta-persona" aria-label={esPropia ? t.tuTarjeta : t.tarjetaDe(tarjeta.nombre)}>
     <div className="m2-tarjeta-persona-cabeza">
       <Avatar personaId={personaId} tamano={132} />
       <div className="m2-tarjeta-persona-nombre">
         <h1 data-titulo-seccion tabIndex={-1}>{tarjeta.nombre}</h1>
-        <p className="m2-nota">{[tarjeta.cargo, tarjeta.linea].filter(Boolean).join(' · ')}</p>
+        <p className="m2-nota">{[etiqueta('cargo', tarjeta.cargo, lang), m(tarjeta.linea)].filter(Boolean).join(' · ')}</p>
       </div>
     </div>
-    {tarjeta.etapa && porTipo && <p className="m2-perfil-lugar"><strong>{esPropia ? tipo.texto : tipo.lista}</strong></p>}
+    {tarjeta.etapa && porTipo && <p className="m2-perfil-lugar"><strong>{m(esPropia ? tipo.texto : tipo.lista)}</strong></p>}
     {tarjeta.etapa && !porTipo && <div className="m2-tarjeta-persona-etapa">
-      <p className="m2-perfil-lugar"><strong>{esPropia ? texto : lugarDe(personaId, estado)}</strong>{/* El signo viaja con la última palabra y nunca queda solo en una línea, como en Beneficios. */}<span className="m2-junto m2-con-signo">{etapas}<Ayuda clave="etapa" /></span></p>
+      <p className="m2-perfil-lugar"><strong>{m(esPropia ? texto : lugarDe(personaId, estado))}</strong>{/* El signo viaja con la última palabra y nunca queda solo en una línea, como en Beneficios. */}<span className="m2-junto m2-con-signo">{m(etapas)}<Ayuda clave="etapa" /></span></p>
       <ol className="m2-tarjeta-persona-ruta" aria-hidden="true">{programasV2.map((programa, i) =>
         <li key={programa} data-alcanzada={alcanzadas[i] || undefined} data-actual={programa === tarjeta.etapa || undefined}><span />{programa}</li>)}</ol>
     </div>}
-    {tarjeta.medallas.length > 0 && <ul className="m2-tarjeta-persona-medallas" aria-label="Medallas">
+    {tarjeta.medallas.length > 0 && <ul className="m2-tarjeta-persona-medallas" aria-label={t.medallas}>
       {tarjeta.medallas.map(m => { const [programa, equipo] = m.split(' · '); return <li key={m}>
         {/* eslint-disable-next-line @next/next/no-img-element -- emblema local de la marca, aprobado (arte/index.ts) */}
         <img src={EMBLEMAS[programa]} alt="" width={52} height={52} decoding="async" />
-        <span><strong>{programa}</strong><small>{equipo}</small></span>
+        <span><strong>{programa}</strong><small>{etiqueta('equipo', equipo, lang)}</small></span>
       </li>; })}
     </ul>}
     {esPropia && <div className="m2-tarjeta-persona-acciones">
-      <button type="button" className="m2-secundario" onClick={() => setHoja('descargar')}><DownloadSimple size={20} aria-hidden="true" />Descargar tarjeta</button>
-      <button type="button" className="m2-texto" onClick={() => setHoja('imagen')}>Cambiar imagen</button>
+      <button type="button" className="m2-secundario" onClick={() => setHoja('descargar')}><DownloadSimple size={20} aria-hidden="true" />{t.descargarTarjeta}</button>
+      <button type="button" className="m2-texto" onClick={() => setHoja('imagen')}>{t.cambiarImagen}</button>
     </div>}
     {hoja === 'imagen' && <HojaAvatar personaId={personaId} onCerrar={() => setHoja(null)} />}
-    {hoja === 'descargar' && <Hoja titulo="Descargar tarjeta" animar onCerrar={() => setHoja(null)}>
-      {textoHojaTarjeta(personaId, estado).map(parrafo => <p key={parrafo}>{parrafo}</p>)}
+    {hoja === 'descargar' && <Hoja titulo={t.descargarTarjeta} animar onCerrar={() => setHoja(null)}>
+      {textoHojaTarjeta(personaId, estado).map(parrafo => <p key={parrafo}>{m(parrafo)}</p>)}
       {error && <p className="m2-error" role="alert">{error}</p>}
-      <button type="button" className="mobile-action" aria-busy={ocupada || undefined} disabled={ocupada} onClick={descargar}>Descargar</button>
+      <button type="button" className="mobile-action" aria-busy={ocupada || undefined} disabled={ocupada} onClick={descargar}>{t.descargar}</button>
     </Hoja>}
   </section>;
 }

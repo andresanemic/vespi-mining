@@ -5,6 +5,8 @@
 // Portado de V1/MineraLab.tsx (URL con ?seccion= y pushState) a un contexto propio.
 import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from 'react';
 import { useFeedback } from '@/app/app/shell/Feedback';
+import { useLang, type Lang } from '@/lib/i18n';
+import { mensaje } from '@/lib/lab/v2/mensajes';
 import { CLAVE_MAQUETA, estadoInicial, reducir, restaurar, rolDesdeURL, serializar, type Accion } from '@/lib/lab/v2/estado';
 import type { Rol } from '@/lib/lab/three-step';
 import type { EstadoMaqueta } from '@/lib/lab/v2/tipos';
@@ -13,6 +15,15 @@ export type Ubicacion = { rol: Rol | null; seccion: string; detalle: string | nu
 
 export const personaDeRol: Record<Rol, string> = { operador: 'alumno-1', instructor: 'instructor', jefatura: 'jefatura' };
 export const nombreRol: Record<Rol, string> = { operador: 'Operador', instructor: 'Instructor', jefatura: 'Jefatura' };
+// «Supervisor» for the jefatura is a proposal: the glossary does not name it yet.
+export const NOMBRE_ROL: Record<Lang, Record<Rol, string>> = {
+  es: nombreRol,
+  en: { operador: 'Operator', instructor: 'Instructor', jefatura: 'Supervisor' },
+};
+const AVISOS: Record<Lang, { sinRol: string; firmando: string }> = {
+  es: { sinRol: 'Elige un rol para continuar.', firmando: 'Hay una firma en curso. Espera a que termine para cambiar de rol.' },
+  en: { sinRol: 'Choose a role to continue.', firmando: 'A signature is in progress. Wait for it to finish before switching roles.' },
+};
 
 /** Una acción sin actor: lo pone el rol activo. Distributivo para conservar cada variante. */
 export type AccionSinActor = Accion extends infer A ? A extends Accion ? Omit<A, 'actor'> & { actor?: Accion['actor'] } : never : never;
@@ -223,6 +234,7 @@ const nada = () => () => {};
 
 export function useEstadoMaqueta(inicial: Ubicacion): Maqueta {
   const notificar = useFeedback();
+  const lang = useLang();
   const estado = useSyncExternalStore(suscribirEstado, leerEstado, () => estadoServidor);
   const lista = useSyncExternalStore(nada, () => true, () => false);
   const instantanea = useSyncExternalStore(suscribirURL, leerURLActual, () => null);
@@ -239,17 +251,18 @@ export function useEstadoMaqueta(inicial: Ubicacion): Maqueta {
 
   const despachar = useCallback<Maqueta['despachar']>(accion => {
     const actor = accion.actor ?? (rol ? { rol, personaId: personaDeRol[rol] } : null);
-    if (!actor) { notificar?.('Elige un rol para continuar.'); return false; }
+    if (!actor) { notificar?.(AVISOS[lang].sinRol); return false; }
     const resultado = reducir(leerEstado(), { ...accion, actor } as Accion);
-    if (resultado.error) { notificar?.(resultado.error); return false; }
+    // The logic keeps its errors in Spanish; the notice shows them in the visitor's language.
+    if (resultado.error) { notificar?.(mensaje(resultado.error, lang)); return false; }
     escribirEstado(resultado.estado);
     return true;
-  }, [rol, notificar]);
+  }, [rol, notificar, lang]);
 
   const cambiarRol = useCallback((nuevo: Rol) => {
-    if (firmando) { notificar?.('Hay una firma en curso. Espera a que termine para cambiar de rol.'); return; }
+    if (firmando) { notificar?.(AVISOS[lang].firmando); return; }
     irA(aURL({ rol: nuevo, seccion: 'inicio', detalle: null, verificar: null }));
-  }, [firmando, notificar]);
+  }, [firmando, notificar, lang]);
 
   const ir = useCallback((seccion: string, detalle: string | null = null) => {
     irA(aURL({ ...ubicacion, seccion, detalle, verificar: null }));

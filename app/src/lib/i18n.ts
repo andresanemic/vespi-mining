@@ -1,5 +1,5 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 
 // El idioma del sitio. Mismo patron que el tema: un store externo que se lee con
 // `useSyncExternalStore`, persistido en localStorage, y resuelto por un script inline en
@@ -34,8 +34,14 @@ function snapshot(): Lang {
   }
 }
 
+// The language the server chose for the first paint (from ?lang=, the saved cookie or Accept-Language), so a
+// browser in Spanish never sees English before hydration. Without a provider it stays "en", as before.
+const InitialLang = createContext<Lang>("en");
+export const InitialLangProvider = InitialLang.Provider;
+
 export function useLang(): Lang {
-  return useSyncExternalStore(subscribe, snapshot, () => "en");
+  const initial = useContext(InitialLang);
+  return useSyncExternalStore(subscribe, snapshot, () => initial);
 }
 
 export function setLang(next: Lang) {
@@ -43,6 +49,8 @@ export function setLang(next: Lang) {
   try {
     localStorage.setItem(KEY, next);
   } catch {}
+  // Mirrored in a cookie so the server paints the next visit in the chosen language.
+  document.cookie = `${KEY}=${next}; path=/; max-age=31536000; samesite=lax`;
   document.documentElement.lang = next;
   window.dispatchEvent(new Event(EVENT));
 }

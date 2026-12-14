@@ -8,18 +8,69 @@ import Ayuda from './comun/Ayuda';
 import EstadoCalidad from './comun/EstadoCalidad';
 import { historial, siguienteRol, type Recibo } from '@/lib/lab/three-step';
 import { useId, useRef, type ReactNode } from 'react';
-import { conHora, dia, firmaDe, nombre, rolCargo } from './formato';
+import { conHora, dia, FIRMA_DE, nombre, ROL_CARGO } from './formato';
+import { useLang, type Lang } from '@/lib/i18n';
+import { etiqueta } from '@/lib/lab/v2/etiquetas';
 import { enManosDe } from '@/lib/lab/v2/tramite';
 import { useMaqueta } from './useMaqueta';
 
+const es = {
+  queNo: 'Qué no acredita este certificado',
+  queNoTexto: 'Registra quién firmó qué y cuándo. Por sí solo no certifica la competencia de la persona.',
+  pasos: ['Solicitar', 'Certificar', 'Validar'] as readonly string[],
+  firmado: 'Firmado', pendiente: 'Pendiente',
+  devueltaPublica: 'Devuelta por la jefatura y corregida.',
+  devuelta: (comentario: string) => <>Devuelta por la jefatura: «{comentario}»</>,
+  registro: 'Registro de firmas',
+  validado: 'Validado por la jefatura',
+  aprobo: (alumno: string, programa: string, equipo: string) => `${alumno} aprobó la evaluación ${programa} en ${equipo}.`,
+  solicito: (alumno: string, programa: string, equipo: string) => `${alumno} solicitó la evaluación ${programa} en ${equipo}.`,
+  anuladoEl: 'Anulado el ',
+  certificado: (numero: string) => <>Certificado VM-{numero}</>,
+  certificadoNombre: (numero: string) => 'Certificado VM-' + numero,
+  yaNoAcredita: (alumno: string, programa: string, equipo: string) => `Este certificado de ${alumno} (${programa}, ${equipo}) ya no acredita una autorización.`,
+  devuelto: 'Devuelto al instructor.',
+  paso: (n: number) => <>Paso {n} de 3. </>,
+  esperaTu: (turno: string) => <>Espera tu {turno === 'jefatura' ? 'validación' : turno === 'instructor' ? 'certificación' : 'firma'}</>,
+  esperaA: (quien: string) => <>Espera a {quien}</>,
+  desde: ' desde el ',
+  verificar: 'Verificar certificado',
+  datos: 'Datos del certificado',
+  identificador: 'Identificador', equipo: 'Equipo', instruccion: 'Instrucción',
+};
+const en: typeof es = {
+  queNo: 'What this certificate does not attest',
+  queNoTexto: 'It records who signed what and when. On its own it does not certify the person’s competence.',
+  pasos: ['Request', 'Certify', 'Validate'],
+  firmado: 'Signed', pendiente: 'Pending',
+  devueltaPublica: 'Returned by the supervisor and corrected.',
+  devuelta: (comentario: string) => <>Returned by the supervisor: “{comentario}”</>,
+  registro: 'Signature record',
+  validado: 'Validated by the supervisor',
+  aprobo: (alumno: string, programa: string, equipo: string) => `${alumno} passed the ${programa} evaluation on ${equipo}.`,
+  solicito: (alumno: string, programa: string, equipo: string) => `${alumno} requested the ${programa} evaluation on ${equipo}.`,
+  anuladoEl: 'Revoked on ',
+  certificado: (numero: string) => <>Certificate VM-{numero}</>,
+  certificadoNombre: (numero: string) => 'Certificate VM-' + numero,
+  yaNoAcredita: (alumno: string, programa: string, equipo: string) => `This certificate of ${alumno} (${programa}, ${equipo}) no longer attests an authorization.`,
+  devuelto: 'Returned to the instructor.',
+  paso: (n: number) => <>Step {n} of 3. </>,
+  esperaTu: (turno: string) => <>Waiting for your {turno === 'jefatura' ? 'validation' : turno === 'instructor' ? 'certification' : 'signature'}</>,
+  esperaA: (quien: string) => <>Waiting for {quien}</>,
+  desde: ' since ',
+  verificar: 'Verify certificate',
+  datos: 'Certificate details',
+  identificador: 'ID', equipo: 'Equipment', instruccion: 'Training',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
+
 export function QueNoAcredita() {
+  const t = COPY[useLang()];
   return <details className="v-recibo-historia">
-    <summary>Qué no acredita este certificado</summary>
-    <p>Registra quién firmó qué y cuándo. Por sí solo no certifica la competencia de la persona.</p>
+    <summary>{t.queNo}</summary>
+    <p>{t.queNoTexto}</p>
   </details>;
 }
-
-const etiquetaPaso = ['Solicitar', 'Certificar', 'Validar'] as const;
 
 /** Un paso de la línea de firmas: el nodo y su nombre a la vista; quién firmó, cuándo y la devolución, en una
  * ventana emergente al mover el cursor sobre él, al enfocarlo con teclado o al tocarlo (popover nativo). Se abre con
@@ -29,6 +80,10 @@ function PasoFirma({ recibo, indice, estado, anulado = false, publica = false }:
   const boton = useRef<HTMLButtonElement>(null);
   const ventana = useRef<HTMLDivElement>(null);
   const paso = recibo.pasos[indice];
+  const lang = useLang();
+  const t = COPY[lang];
+  const rolCargo = ROL_CARGO[lang];
+  const firmaDe = FIRMA_DE[lang];
   const devoluciones = indice === 1 ? historial(recibo).filter(e => e.rol === 'instructor' && e.devuelta) : [];
   function ubicar() {
     const b = boton.current?.getBoundingClientRect();
@@ -49,16 +104,16 @@ function PasoFirma({ recibo, indice, estado, anulado = false, publica = false }:
       <span className="v-nodo" aria-hidden="true">
         {estado === 'firmado' ? (indice === 2 && !anulado ? <span className="v-cera" /> : <svg viewBox="0 0 20 20"><path d="m5 10.5 3.2 3.2L15 7" /></svg>) : indice + 1}
       </span>
-      <span className="v-paso-texto"><strong>{etiquetaPaso[indice]}</strong>
+      <span className="v-paso-texto"><strong>{t.pasos[indice]}</strong>
         {/* Un paso firmado ya lo dice su marca: la palabra queda para el lector de pantalla y no se repite a la vista. */}
-        {estado === 'firmado' ? <small className="sr-only">Firmado</small> : <small>{estado === 'actual' ? rolCargo[paso.rol] : 'Pendiente'}</small>}</span>
+        {estado === 'firmado' ? <small className="sr-only">{t.firmado}</small> : <small>{estado === 'actual' ? rolCargo[paso.rol] : t.pendiente}</small>}</span>
     </button>
     <div ref={ventana} id={id} popover="auto" role="tooltip" className="m2-ventana">
       <strong>{paso.fecha ? firmaDe[paso.rol].hecha : firmaDe[paso.rol].falta}</strong>
       <span>{rolCargo[paso.rol]} · {nombre(paso.personaId)}</span>
-      {paso.fecha && <time dateTime={paso.fecha}>{conHora(paso.fecha)}</time>}
+      {paso.fecha && <time dateTime={paso.fecha}>{conHora(paso.fecha, lang)}</time>}
       {/* El comentario de una devolución es de trabajo: no sale en la verificación pública. */}
-      {devoluciones.map((d, k) => <span key={k} className="m2-devuelta">{publica ? 'Devuelta por la jefatura y corregida.' : <>Devuelta por la jefatura: «{d.devuelta!.comentario}»</>}</span>)}
+      {devoluciones.map((d, k) => <span key={k} className="m2-devuelta">{publica ? t.devueltaPublica : t.devuelta(d.devuelta!.comentario)}</span>)}
     </div>
   </li>;
 }
@@ -67,8 +122,9 @@ function PasoFirma({ recibo, indice, estado, anulado = false, publica = false }:
 export function LineaFirmas({ recibo, sellar = false, anulado = false, publica = false }: { recibo: Recibo; sellar?: boolean; anulado?: boolean; publica?: boolean }) {
   const firmados = recibo.pasos.filter(p => p.fecha).length;
   const completo = firmados === 3;
+  const t = COPY[useLang()];
   return <figure className="v-pasos m2-linea-firmas" data-paso={completo ? 4 : firmados + 1} data-completo={completo || undefined} data-sellar={sellar || undefined} data-anulado={anulado || undefined}>
-    <ol aria-label="Registro de firmas">
+    <ol aria-label={t.registro}>
       {([0, 1, 2] as const).map(i => <PasoFirma key={i} recibo={recibo} indice={i} anulado={anulado} publica={publica}
         estado={recibo.pasos[i].fecha ? 'firmado' : i === firmados ? 'actual' : 'pendiente'} />)}
     </ol>
@@ -77,13 +133,16 @@ export function LineaFirmas({ recibo, sellar = false, anulado = false, publica =
 
 /** Sello de la validación: .v-pasos con solo su leyenda, como en .v-recibo-aporte de /app. */
 export function Registro({ sellar = false }: { sellar?: boolean }) {
-  return <p className="m2-sello" data-sellar={sellar || undefined}><span className="v-cera v-cera-recibo" aria-hidden="true" />Validado por la jefatura</p>;
+  const t = COPY[useLang()];
+  return <p className="m2-sello" data-sellar={sellar || undefined}><span className="v-cera v-cera-recibo" aria-hidden="true" />{t.validado}</p>;
 }
 
-function frase(recibo: Recibo) {
+function frase(recibo: Recibo, lang: Lang) {
   const alumno = nombre(recibo.alumnoId);
-  if (recibo.pasos[1].fecha) return `${alumno} aprobó la evaluación ${recibo.programa} en ${recibo.equipo}.`;
-  return `${alumno} solicitó la evaluación ${recibo.programa} en ${recibo.equipo}.`;
+  const t = COPY[lang];
+  const equipo = etiqueta('equipo', recibo.equipo, lang);
+  if (recibo.pasos[1].fecha) return t.aprobo(alumno, recibo.programa, equipo);
+  return t.solicito(alumno, recibo.programa, equipo);
 }
 
 export default function RegistroFirmas({ recibo, sellar = false, publica = false, plegado = false, accion, children }: {
@@ -98,6 +157,8 @@ export default function RegistroFirmas({ recibo, sellar = false, publica = false
 }) {
   const turno = siguienteRol(recibo);
   const { estado, personaId } = useMaqueta();
+  const lang = useLang();
+  const t = COPY[lang];
   const enManos = enManosDe(recibo, estado);
   const calidad = estado.calidad[recibo.id];
   const anulado = calidad?.estado === 'anulada' ? calidad : null;
@@ -106,32 +167,32 @@ export default function RegistroFirmas({ recibo, sellar = false, publica = false
   // pedido; verificar, datos y «qué no acredita» al pie como acciones de texto.
   const registro = <>
     <div className="v-recibo-aporte">
-      {!turno && (anulado ? <p className="m2-sello" data-anulado><span>Anulado el <span className="m2-junto">{anulado.fecha ? dia(anulado.fecha) : ''}</span></span></p> : <Registro sellar={sellar} />)}
-      <p className="v-recibo-etiqueta"><span>Certificado VM-{recibo.numero}</span><Ayuda clave="certificado" /></p>
-      <p className="m2-frase">{anulado ? `Este certificado de ${nombre(recibo.alumnoId)} (${recibo.programa}, ${recibo.equipo}) ya no acredita una autorización.` : frase(recibo)}</p>
+      {!turno && (anulado ? <p className="m2-sello" data-anulado><span>{t.anuladoEl}<span className="m2-junto">{anulado.fecha ? dia(anulado.fecha, lang) : ''}</span></span></p> : <Registro sellar={sellar} />)}
+      <p className="v-recibo-etiqueta"><span>{t.certificado(recibo.numero)}</span><Ayuda clave="certificado" /></p>
+      <p className="m2-frase">{anulado ? t.yaNoAcredita(nombre(recibo.alumnoId), recibo.programa, etiqueta('equipo', recibo.equipo, lang)) : frase(recibo, lang)}</p>
       <EstadoCalidad recibo={recibo} />
       {turno && <p className="m2-estado-firma" role="status">
-        {devuelto ? 'Devuelto al instructor.' : enManos ? <>Paso {recibo.pasos.findIndex(p => p.rol === turno) + 1} de 3. {!publica && enManos.personaId === personaId
-          ? <>Espera tu {turno === 'jefatura' ? 'validación' : turno === 'instructor' ? 'certificación' : 'firma'}</> : <>Espera a {nombre(enManos.personaId)}</>} desde el <span className="m2-junto">{dia(enManos.desde)}</span>.</> : null}
+        {devuelto ? t.devuelto : enManos ? <>{t.paso(recibo.pasos.findIndex(p => p.rol === turno) + 1)}{!publica && enManos.personaId === personaId
+          ? t.esperaTu(turno) : t.esperaA(nombre(enManos.personaId))}{t.desde}<span className="m2-junto">{dia(enManos.desde, lang)}</span>.</> : null}
       </p>}
     </div>
     <LineaFirmas recibo={recibo} sellar={sellar} anulado={Boolean(anulado)} publica={publica} />
   </>;
-  return <article className="v-recibo-columnas m2-certificado" data-anulado={anulado ? true : undefined} data-plegado={plegado || undefined} aria-label={'Certificado VM-' + recibo.numero}>
+  return <article className="v-recibo-columnas m2-certificado" data-anulado={anulado ? true : undefined} data-plegado={plegado || undefined} aria-label={t.certificadoNombre(recibo.numero)}>
     {/* Justo después de la tercera firma el registro se abre una vez, para que el sello se imprima a la vista;
         al volver a abrir el certificado está plegado. */}
-    {plegado ? <details className="v-recibo-historia m2-registro-plegado" open={sellar || undefined}><summary>Registro de firmas</summary>{registro}</details> : registro}
+    {plegado ? <details className="v-recibo-historia m2-registro-plegado" open={sellar || undefined}><summary>{t.registro}</summary>{registro}</details> : registro}
     {accion}
     {children}
     <footer className="m2-certificado-pie">
       {/* La verificación pública solo muestra certificados con sus tres firmas: antes de eso el enlace no llevaría a nada. */}
-      {!publica && recibo.pasos[2].fecha && <a className="mobile-text-action" href={'?verificar=' + recibo.id}>Verificar certificado</a>}
+      {!publica && recibo.pasos[2].fecha && <a className="mobile-text-action" href={'?verificar=' + recibo.id}>{t.verificar}</a>}
       <details className="v-recibo-historia">
-        <summary>Datos del certificado</summary>
+        <summary>{t.datos}</summary>
         <dl className="mobile-details">
-          <dt>Identificador</dt><dd>VM-{recibo.numero}</dd>
-          <dt>Equipo</dt><dd>{recibo.equipo}</dd>
-          {!publica && <><dt>Instrucción</dt><dd>{recibo.tema}</dd></>}
+          <dt>{t.identificador}</dt><dd>VM-{recibo.numero}</dd>
+          <dt>{t.equipo}</dt><dd>{etiqueta('equipo', recibo.equipo, lang)}</dd>
+          {!publica && <><dt>{t.instruccion}</dt><dd>{etiqueta('tema', recibo.tema, lang)}</dd></>}
         </dl>
       </details>
       <QueNoAcredita />

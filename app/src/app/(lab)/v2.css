@@ -1107,3 +1107,16 @@ html[data-theme="light"] .v-app.m2 { --m2-fondo: var(--m2-fondo-claro, var(--m2-
 .v-app.m2 .v-fila-enlace[data-con-inicio] > .v-fila-texto { grid-column: 2; grid-row: 1; }
 .v-app.m2 .v-fila-enlace[data-con-inicio] > .v-fila-etiquetas { grid-column: 2; grid-row: 2; }
 .v-app.m2 .v-fila-enlace[data-con-inicio] > .v-chevron { grid-column: 3; grid-row: 1 / span 2; }
+
+/* The language selector (shape 5B with 5C). In the header, a text control that names the other language, of the same
+   family as the appearance button (44 px, soft border), left of the role pill. Under 375 px there is no room next to
+   the pill (measured at 320 with the longest role names), so with a pill the choice moves into the appearance panel. */
+.m2-idioma-texto { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border: 1px solid var(--organic-edge); border-radius: 12px; background: color-mix(in srgb, var(--bg) 84%, transparent); color: var(--ink); font: 600 .84rem/1 var(--body); white-space: nowrap; cursor: pointer; }
+.m2[data-input="keyboard"] .m2-idioma-texto:focus-visible { outline: 3px solid var(--system); outline-offset: 2px; }
+.v-app .v-preferencias-panel .m2-idioma-panel { display: none; grid-column: 1 / -1; gap: 6px; }
+.m2-idioma-panel > span { color: var(--muted); font: 500 .82rem/1.2 var(--body); }
+.m2-idioma-panel .m2-segmentado { width: 100%; }
+@media (max-width: 374px) {
+  .m2-top[data-con-pildora] .v-top-controles > .m2-idioma-texto { display: none; }
+  .v-app .m2-top[data-con-pildora] .v-preferencias-panel .m2-idioma-panel { display: grid; }
+}

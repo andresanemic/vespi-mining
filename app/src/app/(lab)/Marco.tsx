@@ -10,14 +10,45 @@
 import { CaretDown, SlidersHorizontal, type Icon } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import ThemeSwitch from '@/components/ThemeSwitch';
+import { useLang, type Lang } from '@/lib/i18n';
 import type { Rol } from '@/lib/lab/three-step';
 import { alDia } from '@/lib/lab/v2/indicadores';
 import { FECHA_MAQUETA } from '@/lib/lab/v2/datos';
 import { estiloEscena } from './comun/escena';
 import Hoja from './Hoja';
-import { nombreRol, useMaqueta, useReiniciar } from './useMaqueta';
+import SelectorIdioma, { IdiomaEnPanel } from './comun/SelectorIdioma';
+import { NOMBRE_ROL, useMaqueta, useReiniciar } from './useMaqueta';
 
 export type Pestana = { id: string; etiqueta: string; corta?: string; icono: Icon };
+
+// The frame's own text. The Spanish is the text the app already had, byte for byte.
+const es = {
+  verComo: 'Ver como',
+  verComoRol: (rol: string) => 'Ver como: ' + rol,
+  firmaEnCurso: 'Hay una firma en curso. Podrás cambiar de rol cuando termine.',
+  guia: 'Guía',
+  reiniciar: 'Reiniciar recorrido',
+  reiniciarTexto: 'Se borran las firmas y los documentos de este recorrido.',
+  cancelar: 'Cancelar',
+  apariencia: 'Ajustes de apariencia',
+  marca: 'Vespi Minería',
+  palabraMarca: 'Minería',
+  secciones: 'Secciones',
+};
+const en: typeof es = {
+  verComo: 'View as',
+  verComoRol: (rol: string) => 'View as: ' + rol,
+  firmaEnCurso: 'A signature is in progress. You can switch roles when it finishes.',
+  guia: 'Guide',
+  reiniciar: 'Restart the tour',
+  reiniciarTexto: 'This erases the signatures and documents of this tour.',
+  cancelar: 'Cancel',
+  apariencia: 'Appearance settings',
+  marca: 'Vespi Mining',
+  palabraMarca: 'Mining',
+  secciones: 'Sections',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
 
 export function hrefDe(rol: Rol, seccion: string, detalle?: string | null) {
   const params = new URLSearchParams({ rol });
@@ -41,12 +72,15 @@ function useCerrarAlTocarFuera(menu: { current: HTMLDetailsElement | null }) {
 
 function MenuPildora() {
   const { rol, cambiarRol, firmando, ir, abrir } = useMaqueta();
+  const lang = useLang();
+  const t = COPY[lang];
+  const nombreRol = NOMBRE_ROL[lang];
   const reiniciar = useReiniciar();
   const menu = useRef<HTMLDetailsElement>(null);
   useCerrarAlTocarFuera(menu);
   const [confirmar, setConfirmar] = useState(false);
   if (!rol) return null;
-  const completo = 'Ver como: ' + nombreRol[rol];
+  const completo = t.verComoRol(nombreRol[rol]);
   function cerrar(volverFoco = true) {
     if (!menu.current) return;
     menu.current.open = false;
@@ -63,8 +97,8 @@ function MenuPildora() {
         <CaretDown size={14} weight="bold" aria-hidden="true" />
       </summary>
       <div className="m2-pildora-menu">
-        {firmando && <p className="m2-nota" role="status">Hay una firma en curso. Podrás cambiar de rol cuando termine.</p>}
-        <p className="m2-pildora-grupo" id="m2-ver-como">Ver como</p>
+        {firmando && <p className="m2-nota" role="status">{t.firmaEnCurso}</p>}
+        <p className="m2-pildora-grupo" id="m2-ver-como">{t.verComo}</p>
         <div role="group" aria-labelledby="m2-ver-como">
           {(['operador', 'instructor', 'jefatura'] as const).map(opcion => <button key={opcion} type="button"
             aria-pressed={opcion === rol} disabled={firmando}
@@ -72,23 +106,24 @@ function MenuPildora() {
             {nombreRol[opcion]}
           </button>)}
         </div>
-        <button type="button" className="m2-pildora-reiniciar" onClick={() => { cerrar(false); abrir('guia'); }}>Guía</button>
+        <button type="button" className="m2-pildora-reiniciar" onClick={() => { cerrar(false); abrir('guia'); }}>{t.guia}</button>
         <button type="button" className="m2-pildora-reiniciar" disabled={firmando} onClick={() => { cerrar(false); setConfirmar(true); }}>
-          Reiniciar recorrido
+          {t.reiniciar}
         </button>
       </div>
     </details>
-    {confirmar && <Hoja titulo="Reiniciar recorrido" animar onCerrar={() => setConfirmar(false)}>
-      <p>Se borran las firmas y los documentos de este recorrido.</p>
+    {confirmar && <Hoja titulo={t.reiniciar} animar onCerrar={() => setConfirmar(false)}>
+      <p>{t.reiniciarTexto}</p>
       <div className="m2-acciones">
-        <button type="button" className="mobile-action" onClick={() => { reiniciar(); setConfirmar(false); ir('inicio'); }}>Reiniciar recorrido</button>
-        <button type="button" className="m2-texto" data-cerrar-hoja>Cancelar</button>
+        <button type="button" className="mobile-action" onClick={() => { reiniciar(); setConfirmar(false); ir('inicio'); }}>{t.reiniciar}</button>
+        <button type="button" className="m2-texto" data-cerrar-hoja>{t.cancelar}</button>
       </div>
     </Hoja>}
   </>;
 }
 
-function Preferencias() {
+function Preferencias({ idioma }: { idioma: boolean }) {
+  const lang = useLang();
   const panel = useRef<HTMLDetailsElement>(null);
   useCerrarAlTocarFuera(panel);
   return <details className="v-preferencias m2-preferencias" ref={panel} onKeyDown={evento => {
@@ -96,21 +131,25 @@ function Preferencias() {
   }} onBlur={evento => {
     if (evento.relatedTarget && !evento.currentTarget.contains(evento.relatedTarget)) evento.currentTarget.open = false;
   }}>
-    <summary aria-label="Ajustes de apariencia"><SlidersHorizontal aria-hidden="true" size={21} /></summary>
+    <summary aria-label={COPY[lang].apariencia}><SlidersHorizontal aria-hidden="true" size={21} /></summary>
     <div className="v-preferencias-panel">
-      <ThemeSwitch lang="es" />
+      <ThemeSwitch lang={lang} />
+      {/* Under 375 px the language moves here: the header has no room next to the role pill. */}
+      {idioma && <IdiomaEnPanel />}
     </div>
   </details>;
 }
 
 export function Cabecera({ conPildora = true }: { conPildora?: boolean }) {
-  return <header className="v-top m2-top">
-    <span className="v-brand m2-marca" role="img" aria-label="Vespi Minería">
-      <span className="contributions-wordmark" aria-hidden="true"><span>Minería</span></span>
+  const t = COPY[useLang()];
+  return <header className="v-top m2-top" data-con-pildora={conPildora || undefined}>
+    <span className="v-brand m2-marca" role="img" aria-label={t.marca}>
+      <span className="contributions-wordmark" aria-hidden="true"><span>{t.palabraMarca}</span></span>
     </span>
     <div className="v-top-controles">
+      <SelectorIdioma />
       {conPildora && <MenuPildora />}
-      <Preferencias />
+      <Preferencias idioma={conPildora} />
     </div>
   </header>;
 }
@@ -121,6 +160,7 @@ export default function Marco({ pestanas, activa, children }: {
   children: ReactNode;
 }) {
   const { rol, ir, seccion, detalle, lista, estado, personaId } = useMaqueta();
+  const t = COPY[useLang()];
   const primera = useRef(true);
   const anterior = useRef(`${rol}|${seccion}`);
   useEffect(() => {
@@ -165,11 +205,11 @@ export default function Marco({ pestanas, activa, children }: {
     onKeyDownCapture={evento => { if (evento.key === 'Tab' || evento.key.startsWith('Arrow') || evento.key === 'Enter' || evento.key === ' ') evento.currentTarget.dataset.input = 'keyboard'; }}>
     <Cabecera />
     <aside className="v-lateral m2-lateral">
-      <nav aria-label="Secciones">{enlaces('')}</nav>
+      <nav aria-label={t.secciones}>{enlaces('')}</nav>
     </aside>
     <div role="main" className="v-main m2-main" id="m2-contenido">
       <div className="m2-tarjeta">{children}</div>
     </div>
-    <nav className="v-tabs m2-tabs" aria-label="Secciones">{enlaces('')}</nav>
+    <nav className="v-tabs m2-tabs" aria-label={t.secciones}>{enlaces('')}</nav>
   </div>;
 }

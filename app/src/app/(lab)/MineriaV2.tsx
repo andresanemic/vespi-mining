@@ -4,6 +4,7 @@
 import { Certificate, ClipboardText, FileText, HardHat, House, SealCheck, UserCircle, UsersThree } from '@phosphor-icons/react';
 import { type ReactNode } from 'react';
 import FeedbackProvider from '@/app/app/shell/Feedback';
+import { InitialLangProvider, useLang, type Lang } from '@/lib/i18n';
 import { rolDesdeURL } from '@/lib/lab/v2/estado';
 import type { Rol } from '@/lib/lab/three-step';
 import Beneficios from './comun/Beneficios';
@@ -36,11 +37,21 @@ export const pestanasDe: Record<Rol, Pestana[]> = {
   ],
 };
 
+// The English labels of the tabs, by section; «Permissions» is the short label of Authorizations on the phone.
+const pestanasEn: Record<string, { etiqueta: string; corta?: string }> = {
+  inicio: { etiqueta: 'Home' }, instruccion: { etiqueta: 'Training' }, autorizaciones: { etiqueta: 'Authorizations', corta: 'Permissions' },
+  perfil: { etiqueta: 'Profile' }, alumnos: { etiqueta: 'Trainees' }, documentos: { etiqueta: 'Documents' },
+  validar: { etiqueta: 'Validate' }, equipo: { etiqueta: 'Team' },
+};
+const pestanasIngles: Record<Rol, Pestana[]> = Object.fromEntries(Object.entries(pestanasDe)
+  .map(([rol, lista]) => [rol, lista.map(p => ({ ...p, ...pestanasEn[p.id] }))])) as Record<Rol, Pestana[]>;
+
 function Contenido() {
   const { rol, seccion, detalle, verificar, abrir } = useMaqueta();
+  const lang = useLang();
   if (verificar) return <Verificar id={verificar} />;
   if (!rol) return <Ingreso />;
-  const pestanas = pestanasDe[rol];
+  const pestanas = (lang === 'es' ? pestanasDe : pestanasIngles)[rol];
   const activa = pestanas.some(p => p.id === seccion) ? seccion : '';
   let hoja: ReactNode = null;
   if (detalle === 'guia') hoja = <Guia onCerrar={() => abrir(null)} />;
@@ -53,8 +64,13 @@ function Contenido() {
   </Marco>;
 }
 
-export default function MineriaV2({ inicial }: { inicial: { rol: string | null; seccion: string; detalle: string | null; verificar: string | null } }) {
-  return <FeedbackProvider lang="es" scope="mineria">
+export default function MineriaV2({ inicial, lang }: { inicial: { rol: string | null; seccion: string; detalle: string | null; verificar: string | null }; lang: Lang }) {
+  return <InitialLangProvider value={lang}><ConAvisos inicial={inicial} /></InitialLangProvider>;
+}
+
+// The notices speak the visitor's language: the provider reads it below the initial-language context.
+function ConAvisos({ inicial }: { inicial: { rol: string | null; seccion: string; detalle: string | null; verificar: string | null } }) {
+  return <FeedbackProvider lang={useLang()} scope="mineria">
     <Raiz inicial={inicial} />
   </FeedbackProvider>;
 }

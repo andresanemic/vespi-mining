@@ -6,6 +6,7 @@
 // blockchain-lab-uai MuestrarioFichaDialog.tsx:132, que restaura con overflow = '').
 import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from '@phosphor-icons/react';
+import { useLang } from '@/lib/i18n';
 
 const reducido = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -22,6 +23,7 @@ export default function Hoja({ titulo, ayuda, onCerrar, puedeCerrar, children, a
   ancho?: 'normal' | 'amplio';
 }) {
   const id = useId();
+  const lang = useLang();
   const dialogo = useRef<HTMLDialogElement>(null);
   const cabecera = useRef<HTMLHeadingElement>(null);
   const cerrando = useRef(false);
@@ -155,7 +157,7 @@ export default function Hoja({ titulo, ayuda, onCerrar, puedeCerrar, children, a
     <div className="m2-hoja-cuerpo">
       <div className="m2-hoja-cabecera">
         {ayuda ? <div className="m2-con-ayuda"><h2 id={id} ref={cabecera} tabIndex={-1}>{titulo}</h2>{ayuda}</div> : <h2 id={id} ref={cabecera} tabIndex={-1}>{titulo}</h2>}
-        <button type="button" className="m2-icono" data-cerrar-hoja aria-label="Cerrar"><X size={20} aria-hidden="true" /></button>
+        <button type="button" className="m2-icono" data-cerrar-hoja aria-label={lang === 'es' ? 'Cerrar' : 'Close'}><X size={20} aria-hidden="true" /></button>
       </div>
       {children}
     </div>
