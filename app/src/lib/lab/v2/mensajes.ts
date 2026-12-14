@@ -5,6 +5,8 @@
 import type { Lang } from '../../i18n';
 // @ts-expect-error Node runs the lab tests directly from TypeScript.
 import { ETIQUETAS, etiqueta } from './etiquetas.ts';
+// @ts-expect-error Node runs the lab tests directly from TypeScript.
+import { fechaEnTexto } from './fechas.ts';
 
 type Patron = [RegExp, (...partes: string[]) => string];
 
@@ -292,8 +294,8 @@ const PROGRAMA = '(Inicia|Puedo|Más|Avanza)';
 const UN_PROGRAMA = '(?:Inicia|Puedo|Más|Avanza)';
 /** Data inside a text the logic built: an equipment, an area, a topic, or a seed text. */
 const dato = (texto: string) => mensaje(texto, 'en');
-/** A date the logic wrote (dd-mm-yyyy, with word joiners): the dates layer writes it with the month in letters. */
-const fecha = (texto: string) => texto;
+/** A date the logic wrote (dd-mm-yyyy, with word joiners), with the month in letters. */
+const fecha = (texto: string) => fechaEnTexto(texto);
 /** «uno, dos y tres» → «one, two and three», each item through `traducir`. */
 const lista = (texto: string, traducir: (item: string) => string) => {
   const items = texto.split(/, | y /);

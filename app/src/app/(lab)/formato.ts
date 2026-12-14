@@ -6,6 +6,7 @@ import type { Persona, Recibo, Rol } from '@/lib/lab/three-step';
 import type { Destino, EstadoMaqueta } from '@/lib/lab/v2/tipos';
 import type { Lang } from '@/lib/i18n';
 import { etiqueta } from '@/lib/lab/v2/etiquetas';
+import { formatoFecha } from '@/lib/lab/v2/fechas';
 
 export const persona = (id: string): Persona | undefined => personasV2.find(p => p.id === id);
 export const nombre = (id: string, lang: Lang = 'es') => persona(id)?.nombre ?? (lang === 'es' ? 'Persona del área' : 'Person in the area');
@@ -34,12 +35,8 @@ export const sinCorte = (fecha: string) => fecha.replaceAll('-', '\u2060-\u2060'
 export const dia = (iso: string, lang: Lang = 'es') => lang === 'es' ? sinCorte(fechaDia.format(new Date(iso.length === 10 ? iso + 'T12:00:00Z' : iso))) : formatoFecha(iso, lang);
 export const diaLargo = (iso: string, lang: Lang = 'es') => lang === 'es' ? fechaLarga.format(new Date(iso.length === 10 ? iso + 'T12:00:00Z' : iso)) : formatoFecha(iso, lang, 'larga');
 
-/** A date in the language of the screen, with the month in letters so it never reads two ways. The Spanish forms
- * above stay as they were. `corta` is the day with the abbreviated month; `larga` spells the month; `hora` adds the time. */
-export function formatoFecha(fecha: string, lang: Lang, forma: 'corta' | 'larga' | 'hora' = 'corta'): string {
-  // Layer (f) of the bilingual task writes the month in letters; until then the day goes in ISO form.
-  return `${new Date(fecha.length === 10 ? fecha + 'T12:00:00Z' : fecha).toISOString().slice(0, forma === 'hora' ? 16 : 10)}${lang === 'en' ? '' : ''}`;
-}
+/** A date in the language of the screen (lib/lab/v2/fechas.ts): in English, with the month in letters. */
+export { formatoFecha };
 
 export const rolCargo: Record<Rol, string> = { operador: 'Operador', instructor: 'Instructor', jefatura: 'Jefatura' };
 export const firmaDe: Record<Rol, { hecha: string; falta: string; boton: string }> = {
