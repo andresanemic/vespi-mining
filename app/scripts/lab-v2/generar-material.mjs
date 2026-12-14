@@ -11,7 +11,7 @@ import {
 
 const ingles = process.argv.includes('--en');
 const fuente = process.argv.slice(2).find(a => a !== '--en');
-if (!fuente) { console.error('Uso: node scripts/lab-v2/generar-material.mjs [--en] <procedimiento.md>'); process.exit(1); }
+if (!fuente) { console.error('Uso: node scripts/lab-v2/generar-material.mjs <procedimiento.md>'); console.error('English: node scripts/lab-v2/generar-material.mjs --en scripts/lab-v2/freno-servicio-en.md'); process.exit(1); }
 const destino = new URL('../../public/lab/material/', import.meta.url);
 const MARCA = ingles ? 'Sample document from Vespi Mining · not valid for operations' : 'Documento de ejemplo de Vespi Minería · sin validez operacional';
 const CREADOR = ingles ? 'Vespi Mining · demo' : 'Vespi Minería · maqueta';
