@@ -1,0 +1,14 @@
+{
+  "name": "vespi-mining-chain-scripts",
+  "private": true,
+  "description": "Testnet scripts for the Vespi Mining contracts: deployment, TTL, seeding, third-party anchor check and the escrow roles probe.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test verify-anchor.test.mjs",
+    "test:testnet": "node --env-file=../../app/.env.local --test testnet.test.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "@trustless-work/escrow-js": "1.0.0-beta.4"
+  }
+}
