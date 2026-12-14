@@ -30,7 +30,10 @@ pub fn open(
     if cupos == 0 || !(1..=4).contains(&equipo) || mascara == 0 || mascara > 15 {
         return Err(Error::InvalidPeriod);
     }
-    let e = EscrowClient::new(env, &escrow).get_escrow();
+    let e = match EscrowClient::new(env, &escrow).try_get_escrow() {
+        Ok(Ok(e)) => e,
+        _ => return Err(Error::NotAnEscrow),
+    };
     let me = env.current_contract_address();
     if e.roles.approvers.len() != 1 || e.roles.approvers.get(0) != Some(me) {
         return Err(Error::NotSoleApprover);
@@ -92,7 +95,11 @@ pub fn approve(env: &Env, id: u64) -> Result<(), Error> {
     if p.count < p.cupos {
         return Err(Error::Incomplete);
     }
-    EscrowClient::new(env, &p.escrow).approve_milestones(&vec![env, p.hito], &env.current_contract_address());
+    // The escrow's errors carry codes that would read as crew_gate's; any refusal is EscrowRefused.
+    let approved = EscrowClient::new(env, &p.escrow).try_approve_milestones(&vec![env, p.hito], &env.current_contract_address());
+    if !matches!(approved, Ok(Ok(()))) {
+        return Err(Error::EscrowRefused);
+    }
     p.approved = true;
     save(env, id, &p);
     Ok(())

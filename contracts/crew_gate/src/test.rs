@@ -755,6 +755,35 @@ fn approve_fails_while_incomplete_and_approves_once_complete() {
 }
 
 #[test]
+fn approve_reports_escrow_refused_when_the_escrow_refuses_and_stays_unapproved() {
+    let t = setup();
+    t.env.mock_all_auths();
+    t.issue_vector_root();
+    let (id, escrow) = t.open(1);
+    let op = t.case("operator");
+    t.gate.submit(&id, &op.proof, &op.nullifier);
+    // The escrow admin replaces the approver after the period opened.
+    let mock = MockEscrowClient::new(&t.env, &escrow);
+    let mut e = mock.get_escrow();
+    e.roles.approvers = vec![&t.env, Address::generate(&t.env)];
+    mock.set_escrow(&e);
+    // The escrow's own error code would read as one of crew_gate's; crew_gate names it.
+    assert_eq!(t.gate.try_approve(&id), Err(Ok(Error::EscrowRefused)));
+    assert!(!t.gate.period(&id).approved);
+}
+
+#[test]
+fn open_period_on_an_address_that_is_not_an_escrow_fails_with_not_an_escrow() {
+    let t = setup();
+    t.env.mock_all_auths();
+    let not_escrow = t.anchor.address.clone();
+    assert_eq!(
+        t.gate.try_open_period(&t.owner, &t.issuer, &1, &15, &20261207, &3, &not_escrow, &0),
+        Err(Ok(Error::NotAnEscrow))
+    );
+}
+
+#[test]
 fn a_missing_period_is_reported() {
     let t = setup();
     let op = t.case("operator");

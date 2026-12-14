@@ -44,6 +44,8 @@ pub enum Error {
     InvalidPeriod = 11,
     MalformedKey = 12,
     AlreadyAnchored = 13,
+    EscrowRefused = 14,
+    NotAnEscrow = 15,
 }
 
 #[contracttype]
