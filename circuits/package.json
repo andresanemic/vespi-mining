@@ -1,0 +1,17 @@
+{
+  "name": "vespi-mining-circuits",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Validity circuit for Vespi Mining: proves a credential is current without revealing it.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "setup": "node scripts/setup.mjs",
+    "vectors": "node scripts/vectors.mjs",
+    "test": "node scripts/build.mjs && node --test test/"
+  },
+  "dependencies": {
+    "circomlib": "2.0.5",
+    "snarkjs": "0.8.0"
+  }
+}
