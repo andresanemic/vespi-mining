@@ -424,7 +424,8 @@ caso('(b) a signature in progress is recorded once when the language changes mid
   await hoja.locator('form button[type="submit"]').click();
   const firmar = hoja.locator('[data-revisar-firma]');
   await firmar.waitFor();
-  const hechos = () => pagina.evaluate(() => { const g = JSON.parse(sessionStorage.getItem('vespi-mineria-v2-1') ?? 'null'); return ((g?.estado ?? g)?.hechos ?? []).filter(h => h.tipo === 'pedida').length; });
+  const hechos = () => pagina.evaluate(() => { const g = JSON.parse(sessionStorage.getItem('vespi-mineria-v2-1') ?? 'null'); return ((g?.estado ?? g)?.hechos ?? []).filter(h => h.tipo === 'pedida' && h.fecha >= '2026-12-07').length; });
+  // Only the requests of this visit: the seed history has 44 of its own, dated before the demo date.
   const antes = await hechos();
   await firmar.click();
   // The same store the selector writes; the sheet is modal, so the change comes the way another tab would send it.
