@@ -43,6 +43,7 @@ pub enum Error {
     NoPeriod = 10,
     InvalidPeriod = 11,
     MalformedKey = 12,
+    AlreadyAnchored = 13,
 }
 
 #[contracttype]
@@ -111,9 +112,10 @@ impl CrewGate {
     // Registry ------------------------------------------------------------------------------
 
     /// Publishes the issuer's new root and anchors the validation receipt, under one authorization.
-    pub fn issue(env: Env, issuer: Address, new_root: BytesN<32>, receipt_hash: BytesN<32>) {
-        registry::issue(&env, issuer, new_root, receipt_hash);
+    pub fn issue(env: Env, issuer: Address, new_root: BytesN<32>, receipt_hash: BytesN<32>) -> Result<(), Error> {
+        registry::issue(&env, issuer, new_root, receipt_hash)?;
         bump(&env);
+        Ok(())
     }
 
     /// Sets the revocation bit of `index` and replaces the root, atomically.

@@ -1,11 +1,19 @@
 //! The credential registry: one current Merkle root per issuer and a revocation bit per leaf index.
 
 use crate::{DataKey, Error, TTL};
-use soroban_sdk::{contractclient, Address, BytesN, Env};
+use soroban_sdk::{contractclient, contracterror, Address, BytesN, Env};
+
+/// receipt_anchor's error, so its code is not read as one of crew_gate's.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum AnchorError {
+    AlreadyAnchored = 1,
+}
 
 #[contractclient(name = "AnchorClient")]
 pub trait AnchorApi {
-    fn anchor(env: Env, signer: Address, receipt_hash: BytesN<32>);
+    fn anchor(env: Env, signer: Address, receipt_hash: BytesN<32>) -> Result<(), AnchorError>;
 }
 
 pub fn root(env: &Env, issuer: &Address) -> Option<BytesN<32>> {
@@ -19,11 +27,18 @@ fn set_root(env: &Env, issuer: &Address, new_root: &BytesN<32>) {
 }
 
 /// The issuer authorizes once; the same authorization covers the nested anchor() call.
-pub fn issue(env: &Env, issuer: Address, new_root: BytesN<32>, receipt_hash: BytesN<32>) {
+/// A receipt hash that is already anchored fails as AlreadyAnchored; any other failure of the nested
+/// call (an authorization tree without it, for one) aborts the transaction.
+pub fn issue(env: &Env, issuer: Address, new_root: BytesN<32>, receipt_hash: BytesN<32>) -> Result<(), Error> {
     issuer.require_auth();
     let anchor: Address = env.storage().instance().get(&DataKey::Anchor).unwrap();
-    AnchorClient::new(env, &anchor).anchor(&issuer, &receipt_hash);
+    match AnchorClient::new(env, &anchor).try_anchor(&issuer, &receipt_hash) {
+        Ok(Ok(())) => {}
+        Err(Ok(AnchorError::AlreadyAnchored)) => return Err(Error::AlreadyAnchored),
+        _ => panic!("anchor failed"),
+    }
     set_root(env, &issuer, &new_root);
+    Ok(())
 }
 
 /// Marks the bit and publishes the root without that leaf, in the same call.

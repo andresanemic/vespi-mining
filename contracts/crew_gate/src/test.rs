@@ -347,6 +347,20 @@ fn issue_from_another_address_fails() {
 }
 
 #[test]
+fn issue_with_an_already_anchored_receipt_fails_with_already_anchored() {
+    let t = setup();
+    t.env.mock_all_auths();
+    let receipt = t.receipt(8);
+    t.gate.issue(&t.issuer, &t.root(), &receipt);
+    let other = Address::generate(&t.env);
+    let after = root_hex(&t.env, &t.v, "rootAfterRevoking0Hex");
+    // The anchor contract's own error code would read as NoRoot; crew_gate names it.
+    assert_eq!(t.gate.try_issue(&other, &after, &receipt), Err(Ok(Error::AlreadyAnchored)));
+    assert_eq!(t.gate.current_root(&other), None);
+    assert_eq!(t.anchor.anchored(&receipt), Some(t.issuer.clone()));
+}
+
+#[test]
 fn revoke_flips_the_bit_and_replaces_the_root_atomically() {
     let t = setup();
     t.env.mock_all_auths();
