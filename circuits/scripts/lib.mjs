@@ -124,7 +124,8 @@ export function periodIdOf(escrow, hito) {
 // Context of a payment period: sha256(crewGate ASCII || "period" || the 32 bytes of the id), top byte zeroed.
 export function periodContext(crewGate, periodId) {
   if (crewGate.length !== 56) throw new Error('crew_gate address must be 56 characters');
-  const id = Buffer.from(periodId);
+  if (!Buffer.isBuffer(periodId)) throw new Error('period id must be a Buffer of 32 bytes');
+  const id = periodId;
   if (id.length !== 32) throw new Error('period id must be 32 bytes');
   const bytes = createHash('sha256').update(Buffer.concat([Buffer.from(crewGate, 'ascii'), Buffer.from('period', 'ascii'), id])).digest();
   return digestToField(bytes);

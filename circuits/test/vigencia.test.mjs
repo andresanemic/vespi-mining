@@ -86,6 +86,22 @@ test('the served wasm is the current compile of vigencia.circom', () => {
   assert.equal(sha256Hex(readFileSync(paths.served.wasm)), sha256Hex(readFileSync(paths.strict.wasm)));
 });
 
+test('periodContext takes the period id only as 32 bytes in a Buffer', () => {
+  const crewGate = 'CDB5XX5DQS5FZJGY27AE3EDXM4ZT5ABVP7GCOLAVM7ESNCBTMTBMRFUG';
+  const id = periodIdOf(crewGate, 0);
+  assert.equal(typeof periodContext(crewGate, id), 'bigint');
+  for (const [what, bad] of [
+    ['a 32-character string', 'x'.repeat(32)],
+    ['the id as 64 hex characters', id.toString('hex')],
+    ['a BigInt', 7n],
+    ['31 bytes', id.subarray(0, 31)],
+    ['33 bytes', Buffer.concat([id, Buffer.alloc(1)])],
+    ['a plain array of 32 numbers', [...id]],
+  ]) {
+    assert.throws(() => periodContext(crewGate, bad), /period id/, what);
+  }
+});
+
 test('the contract address encoder round-trips a known testnet contract', () => {
   const known = 'CDB5XX5DQS5FZJGY27AE3EDXM4ZT5ABVP7GCOLAVM7ESNCBTMTBMRFUG';
   assert.equal(contractStrKey(decodeContractStrKey(known)), known);

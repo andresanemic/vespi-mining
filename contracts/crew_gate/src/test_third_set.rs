@@ -1,7 +1,6 @@
 // Anchors keyed by (signer, hash) and period ids derived from (escrow, milestone), with a third proof
 // set (crew_gate/testdata/third-set.json, from circuits/scripts/third-set.mjs), whose ids and contexts
-// were computed with Node's crypto, outside the Soroban host. First written by the independent review
-// of C2b; adapted to the 32-byte period id.
+// were computed with Node's crypto, outside the Soroban host.
 #![allow(clippy::too_many_arguments)]
 
 use super::*;
@@ -381,4 +380,142 @@ fn c2b_new_set_proofs_count_only_in_the_period_of_their_escrow_and_milestone() {
     assert_ne!(nx_b0, nx_c1);
     assert_eq!(gate.submit(&b0, &x_b0, &nx_b0), 1);
     assert_eq!(gate.try_approve(&b0), Err(Ok(Error::Incomplete)));
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Fixed ids and contexts, computed with Python's hashlib, outside the host and outside the repo's
+// scripts, so an error shared by circuits/scripts/lib.mjs and the contract would still show here.
+
+const PY_ID_A0: &str = "68787c8f2dc05388ea6cdb4973111eec7084b3a38755712cc451447b3b44cdc6";
+const PY_ID_C1: &str = "e3ab510ec5d4f13c24925b27bda5dfd07ceba104705a3dba5e694135d158d8c5";
+const PY_CTX_A0: &str = "00bbc1aebc80fd93b319ea23516563ab8541baa3323f1f419ecc7f4d05983a3e";
+const PY_CTX_C1: &str = "0053e7bd8c87d43e5a2b6e504005a959cc9af6aae383ddd8c1babba08f061935";
+
+#[test]
+fn c2c_the_built_wasm_gives_the_ids_and_contexts_python_computed() {
+    let w = wasm_setup();
+    w.env.mock_all_auths();
+    let a = w.escrow(str_of(&w.v, &["escrow"]));
+    let c = w.escrow("CAYCLZKFH5XK5IPZK7CAWHRPKX2MSKXVRRPEYZTQFVHATBAGRG3IUPZ7");
+    let c1 = w.open(&c, 1, 3);
+    let a0 = w.open(&a, 0, 3);
+    assert_eq!(a0.to_array(), arr::<32>(PY_ID_A0));
+    assert_eq!(c1.to_array(), arr::<32>(PY_ID_C1));
+    assert_eq!(w.gate.period_context(&a0).to_array(), arr::<32>(PY_CTX_A0));
+    assert_eq!(w.gate.period_context(&c1).to_array(), arr::<32>(PY_CTX_C1));
+}
+
+#[test]
+fn c2c_every_byte_of_the_id_enters_the_context_and_the_storage_key() {
+    let w = wasm_setup();
+    w.env.mock_all_auths();
+    let e = &w.env;
+    let a = w.escrow(str_of(&w.v, &["escrow"]));
+    w.gate.issue(&w.issuer, &root_hex(e, &w.v, "rootHex"), &BytesN::from_array(e, &[7; 32]));
+    let id = w.open(&a, 0, 2);
+    let op = case(e, &w.v, "operator");
+    let base = w.gate.period_context(&id).to_array();
+    let mut seen = std::collections::BTreeSet::new();
+    seen.insert(base);
+    for i in 0..32 {
+        let mut other = id.to_array();
+        other[i] ^= 0x80;
+        let other = BytesN::from_array(e, &other);
+        let c = w.gate.period_context(&other).to_array();
+        assert_eq!(c[0], 0, "byte {i}");
+        assert!(seen.insert(c), "flipping byte {i} of the id left the context as another one");
+        // Neither a read nor a write reaches the open period through a neighbour id.
+        assert_eq!(w.gate.try_period(&other), Err(Ok(Error::NoPeriod)), "byte {i}");
+        assert_eq!(w.gate.try_is_complete(&other), Err(Ok(Error::NoPeriod)), "byte {i}");
+        assert_eq!(w.gate.try_approve(&other), Err(Ok(Error::NoPeriod)), "byte {i}");
+        assert_eq!(w.gate.try_submit(&other, &op.proof, &op.nullifier), Err(Ok(Error::NoPeriod)), "byte {i}");
+    }
+    assert_eq!(seen.len(), 33);
+    assert_eq!(w.gate.period(&id).count, 0);
+}
+
+/// Twin periods planted with the victim's exact terms at ids that share the first 8 bytes, the
+/// last 24 bytes, or all but one bit with the real id: the proofs made for the real id count in none.
+#[test]
+fn c2c_a_proof_does_not_count_in_a_period_whose_id_shares_a_prefix_or_a_suffix() {
+    let w = wasm_setup();
+    w.env.mock_all_auths();
+    let e = &w.env;
+    let a = w.escrow(str_of(&w.v, &["escrow"]));
+    w.gate.issue(&w.issuer, &root_hex(e, &w.v, "rootHex"), &BytesN::from_array(e, &[7; 32]));
+    let id = w.open(&a, 0, 2);
+    let real = w.gate.period(&id);
+    let op = case(e, &w.v, "operator");
+    let mate = case(e, &w.v, "crewmate");
+    let raw = id.to_array();
+    let mut same_first_8 = raw;
+    for b in same_first_8[8..].iter_mut() {
+        *b = !*b;
+    }
+    let mut zero_tail = [0u8; 32];
+    zero_tail[..8].copy_from_slice(&raw[..8]);
+    let mut same_last_24 = raw;
+    for b in same_last_24[..8].iter_mut() {
+        *b = !*b;
+    }
+    let mut one_bit = raw;
+    one_bit[31] ^= 1;
+    let mut first_8_at_the_end = [0u8; 32];
+    first_8_at_the_end[24..].copy_from_slice(&raw[..8]);
+    for (name, twin) in [("first 8", same_first_8), ("zero tail", zero_tail), ("last 24", same_last_24), ("one bit", one_bit), ("u64 widened", first_8_at_the_end)] {
+        let twin = BytesN::from_array(e, &twin);
+        e.as_contract(&w.gate.address, || e.storage().persistent().set(&DataKey::Period(twin.clone()), &real));
+        assert_eq!(w.gate.try_submit(&twin, &op.proof, &op.nullifier), Err(Ok(Error::InvalidProof)), "{name}");
+        assert_eq!(w.gate.try_submit(&twin, &mate.proof, &mate.nullifier), Err(Ok(Error::InvalidProof)), "{name}");
+        assert_eq!(w.gate.period(&twin).count, 0, "{name}");
+        assert_eq!(w.gate.try_approve(&twin), Err(Ok(Error::Incomplete)), "{name}");
+    }
+    // The real one fills; a nullifier spent there is not spent in the twins (keyed by the whole id).
+    assert_eq!(w.gate.submit(&id, &op.proof, &op.nullifier), 1);
+    assert_eq!(w.gate.submit(&id, &mate.proof, &mate.nullifier), 2);
+    assert_eq!(w.gate.try_submit(&BytesN::from_array(e, &one_bit), &op.proof, &op.nullifier), Err(Ok(Error::InvalidProof)));
+    w.gate.approve(&id);
+    assert_eq!(approvals(e, &a, 0), 1);
+}
+
+/// The built wasm takes the id only as exactly 32 bytes: nothing shorter is padded, nothing longer cut,
+/// and the old u64 is not accepted.
+#[test]
+fn c2c_the_built_wasm_refuses_an_id_that_is_not_32_bytes() {
+    use soroban_sdk::{Bytes, IntoVal, Symbol, Val};
+    let w = wasm_setup();
+    w.env.mock_all_auths();
+    let e = &w.env;
+    let a = w.escrow(str_of(&w.v, &["escrow"]));
+    let id = w.open(&a, 0, 2);
+    let raw = id.to_array();
+    let call = |f: &str, arg: Val| e.try_invoke_contract::<Val, soroban_sdk::Error>(&w.gate.address, &Symbol::new(e, f), vec![e, arg]);
+    for f in ["period", "is_complete", "approve", "period_context"] {
+        // Control: the 32-byte id reaches the function (approve answers Incomplete, a contract error).
+        let ok = call(f, id.clone().into_val(e));
+        if f == "approve" {
+            assert_eq!(ok.err(), Some(Ok(soroban_sdk::Error::from_contract_error(Error::Incomplete as u32))), "control {f}");
+        } else {
+            assert!(ok.is_ok(), "control {f}");
+        }
+        for n in [0usize, 8, 31] {
+            assert!(call(f, Bytes::from_slice(e, &raw[..n]).into_val(e)).is_err(), "{f} took {n} bytes");
+        }
+        let mut long = std::vec::Vec::from(raw);
+        long.push(0);
+        assert!(call(f, Bytes::from_slice(e, &long).into_val(e)).is_err(), "{f} took 33 bytes");
+        let as_u64 = u64::from_be_bytes(raw[..8].try_into().unwrap());
+        assert!(call(f, as_u64.into_val(e)).is_err(), "{f} took a u64");
+    }
+    let op = case(e, &w.v, "operator");
+    for n in [8usize, 31] {
+        let r = e.try_invoke_contract::<Val, soroban_sdk::Error>(
+            &w.gate.address,
+            &Symbol::new(e, "submit"),
+            vec![e, Bytes::from_slice(e, &raw[..n]).into_val(e), op.proof.clone().into_val(e), op.nullifier.clone().into_val(e)],
+        );
+        assert!(r.is_err(), "submit took {n} bytes");
+    }
+    assert_eq!(w.gate.period(&id).count, 0);
 }

@@ -1,6 +1,5 @@
 // A second proof set (crew_gate/testdata/second-set.json, from circuits/scripts/second-set.mjs):
 // another crew_gate address, gate, dates, tree and secrets, with periods on four fixed escrows.
-// First written by the independent review of C2 (its round 3); adapted to derived period ids.
 
 use super::*;
 
