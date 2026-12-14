@@ -19,6 +19,9 @@ import { lugarDe, lugarPorTipo } from '@/lib/lab/v2/camino';
 import { useVistaProgramas } from '../comun/vistaProgramas';
 import Accesos from '../comun/Accesos';
 import { useMaqueta } from '../useMaqueta';
+import { useLang, type Lang } from '@/lib/i18n';
+import { etiqueta } from '@/lib/lab/v2/etiquetas';
+import { mensaje } from '@/lib/lab/v2/mensajes';
 
 export function estadoAlumno(estado: EstadoMaqueta, alumnoId: string): { marca: Marca; texto: string; corto?: string; programa?: string } {
   const abiertas = estado.recibos.filter(r => r.alumnoId === alumnoId && siguienteRol(r) && !estado.cierres.some(c => c.reciboId === r.id));
@@ -32,6 +35,25 @@ export function estadoAlumno(estado: EstadoMaqueta, alumnoId: string): { marca: 
   return { marca: 'ok', texto: 'Sin evaluaciones abiertas' };
 }
 
+const es = {
+  corto: {} as Record<string, string>, incorporarA: (nombre: string) => 'Incorporar a ' + nombre, incorporarAlumno: 'Incorporar alumno', incorporar: 'Incorporar',
+  programa: 'Programa', base: 'Base de datos del personal: ', operador: 'operador', operadores: 'operadores', enCuatro: ' en cuatro áreas.', area: 'Área', todas: 'Todas',
+  grupo: 'Grupo', todos: 'Todos', grupoN: (g: number) => `Grupo ${g}`, disponible: 'persona disponible', disponibles: 'personas disponibles',
+  nota: (cargo: string, area: string, g: number) => `${cargo} · ${area} · Grupo ${g}`, titulo: 'Alumnos', filtros: 'Filtros', grupoTrabajo: 'Grupo de trabajo',
+  conBrecha: (texto: string) => <>Con la brecha «{texto}» abierta. </>, verTodos: 'Ver todos', conEvaluacion: 'Con una evaluación en curso. ',
+  soloSolicitudes: 'Mostrando solo las solicitudes por aceptar. ', alumno: 'alumno', alumnos: 'alumnos', seguimiento: 'Seguimiento',
+};
+const en: typeof es = {
+  corto: { 'Solicitud por aceptar': 'Request to accept', 'Certificado devuelto': 'Certificate returned', 'En evaluación': 'Being evaluated', 'Esperando validación': 'Waiting for validation' },
+  incorporarA: (nombre: string) => 'Add ' + nombre, incorporarAlumno: 'Add a trainee', incorporar: 'Add',
+  programa: 'Program', base: 'Staff database: ', operador: 'operator', operadores: 'operators', enCuatro: ' in four areas.', area: 'Area', todas: 'All',
+  grupo: 'Group', todos: 'All', grupoN: (g: number) => `Group ${g}`, disponible: 'person available', disponibles: 'people available',
+  nota: (cargo: string, area: string, g: number) => `${cargo} · ${area} · Group ${g}`, titulo: 'Trainees', filtros: 'Filters', grupoTrabajo: 'Work group',
+  conBrecha: (texto: string) => <>With the gap “{texto}” open. </>, verTodos: 'See all', conEvaluacion: 'With an evaluation in progress. ',
+  soloSolicitudes: 'Showing only the requests to accept. ', alumno: 'trainee', alumnos: 'trainees', seguimiento: 'Follow-up',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
+
 function Incorporar({ onCerrar }: { onCerrar: () => void }) {
   const { estado, despachar } = useMaqueta();
   const [area, setArea] = useState('');
@@ -40,17 +62,19 @@ function Incorporar({ onCerrar }: { onCerrar: () => void }) {
   const disponibles = personasV2.filter(p => p.rol === 'operador' && !estado.asignados[p.id] &&
     (!area || p.area === area) && (!grupo || String(p.grupo) === grupo));
   const persona = personasV2.find(p => p.id === elegido);
-  return <Hoja titulo={persona ? 'Incorporar a ' + persona.nombre : 'Incorporar alumno'} animar onCerrar={onCerrar}>
-    {persona ? <Formulario accion="Incorporar" campos={[{ id: 'programa', etiqueta: 'Programa', opciones: programasV2, obligatorio: true }]}
+  const lang = useLang();
+  const t = COPY[lang];
+  return <Hoja titulo={persona ? t.incorporarA(persona.nombre) : t.incorporarAlumno} animar onCerrar={onCerrar}>
+    {persona ? <Formulario accion={t.incorporar} campos={[{ id: 'programa', etiqueta: t.programa, opciones: programasV2, obligatorio: true }]}
       onGuardar={({ programa }) => { if (despachar({ tipo: 'incorporarAlumno', operadorId: persona.id, programa: programa as never })) onCerrar(); }} /> : <>
-      <p className="m2-nota">Base de datos del personal: {cuenta(personasV2.filter(p => p.rol === 'operador').length, 'operador', 'operadores')} en cuatro áreas.</p>
+      <p className="m2-nota">{t.base}{cuenta(personasV2.filter(p => p.rol === 'operador').length, t.operador, t.operadores)}{t.enCuatro}</p>
       <div className="m2-filtros">
-        <label className="m2-campo"><span>Área</span><select value={area} onChange={e => setArea(e.target.value)}><option value="">Todas</option>{areas.map(a => <option key={a}>{a}</option>)}</select></label>
-        <label className="m2-campo"><span>Grupo</span><select value={grupo} onChange={e => setGrupo(e.target.value)}><option value="">Todos</option>{gruposV2.map(g => <option key={g} value={g}>Grupo {g}</option>)}</select></label>
+        <label className="m2-campo"><span>{t.area}</span><select value={area} onChange={e => setArea(e.target.value)}><option value="">{t.todas}</option>{areas.map(a => <option key={a} value={a}>{etiqueta('area', a, lang)}</option>)}</select></label>
+        <label className="m2-campo"><span>{t.grupo}</span><select value={grupo} onChange={e => setGrupo(e.target.value)}><option value="">{t.todos}</option>{gruposV2.map(g => <option key={g} value={g}>{t.grupoN(g)}</option>)}</select></label>
       </div>
-      <p role="status" className="m2-nota">{cuenta(disponibles.length, 'persona disponible', 'personas disponibles')}</p>
+      <p role="status" className="m2-nota">{cuenta(disponibles.length, t.disponible, t.disponibles)}</p>
       <ul className="v-filas">{disponibles.map(p => <li className="v-fila" key={p.id}>
-        <FilaEstado marca="neutra" texto={p.nombre} nota={`${p.cargo} · ${p.area} · Grupo ${p.grupo}`} alTocar={() => setElegido(p.id)} />
+        <FilaEstado marca="neutra" texto={p.nombre} nota={t.nota(etiqueta('cargo', p.cargo, lang), etiqueta('area', p.area, lang), p.grupo)} alTocar={() => setElegido(p.id)} />
       </li>)}</ul>
     </>}
   </Hoja>;
@@ -62,6 +86,8 @@ export default function Alumnos() {
   const [grupo, setGrupo] = useState('');
   const [programa, setPrograma] = useState('');
   const porTipo = useVistaProgramas() === 'tipo';
+  const lang = useLang();
+  const t = COPY[lang];
   const soloSolicitudes = detalle === 'solicitudes';
   // Desde el pendiente «Evaluaciones en curso» del Inicio. Se guarda aquí: abrir una ficha cambia `detalle`.
   const [soloEnCurso, setSoloEnCurso] = useState(detalle === 'en-curso');
@@ -76,24 +102,24 @@ export default function Alumnos() {
     (!programa || estado.asignados[p.id].programa === programa) &&
     (!soloSolicitudes || estadoAlumno(estado, p.id).texto.startsWith('Solicitud')) && (!claveBrecha || conBrecha(p.id)) && (!soloEnCurso || enCurso.has(p.id)));
   return <>
-    <Titulo>Alumnos</Titulo>
-    <button type="button" className="m2-secundario" onClick={() => abrir('incorporar')}><UserPlus size={20} aria-hidden="true" />Incorporar alumno</button>
-    <div className="m2-filtros" role="group" aria-label="Filtros">
-      <label className="m2-campo"><span>Área</span><select value={area} onChange={e => setArea(e.target.value)}><option value="">Todas</option>{areas.map(a => <option key={a}>{a}</option>)}</select></label>
-      <label className="m2-campo"><span>Grupo de trabajo</span><select value={grupo} onChange={e => setGrupo(e.target.value)}><option value="">Todos</option>{gruposV2.map(g => <option key={g} value={g}>Grupo {g}</option>)}</select></label>
-      <label className="m2-campo"><span>Programa</span><select value={programa} onChange={e => setPrograma(e.target.value)}><option value="">Todos</option>{programasV2.map(p => <option key={p}>{p}</option>)}</select></label>
+    <Titulo>{t.titulo}</Titulo>
+    <button type="button" className="m2-secundario" onClick={() => abrir('incorporar')}><UserPlus size={20} aria-hidden="true" />{t.incorporarAlumno}</button>
+    <div className="m2-filtros" role="group" aria-label={t.filtros}>
+      <label className="m2-campo"><span>{t.area}</span><select value={area} onChange={e => setArea(e.target.value)}><option value="">{t.todas}</option>{areas.map(a => <option key={a} value={a}>{etiqueta('area', a, lang)}</option>)}</select></label>
+      <label className="m2-campo"><span>{t.grupoTrabajo}</span><select value={grupo} onChange={e => setGrupo(e.target.value)}><option value="">{t.todos}</option>{gruposV2.map(g => <option key={g} value={g}>{t.grupoN(g)}</option>)}</select></label>
+      <label className="m2-campo"><span>{t.programa}</span><select value={programa} onChange={e => setPrograma(e.target.value)}><option value="">{t.todos}</option>{programasV2.map(p => <option key={p}>{p}</option>)}</select></label>
     </div>
-    {claveBrecha && <p className="m2-nota">Con la brecha «{textoBrecha ?? claveBrecha}» abierta. <button type="button" className="m2-texto" onClick={() => { setClaveBrecha(null); abrir(null); }}>Ver todos</button></p>}
-    {soloEnCurso && <p className="m2-nota">Con una evaluación en curso. <button type="button" className="m2-texto" onClick={() => { setSoloEnCurso(false); abrir(null); }}>Ver todos</button></p>}
-    {soloSolicitudes && <p className="m2-nota">Mostrando solo las solicitudes por aceptar. <button type="button" className="m2-texto" onClick={() => abrir(null)}>Ver todos</button></p>}
-    <p role="status" className="m2-nota">{cuenta(alumnos.length, 'alumno', 'alumnos')}</p>
+    {claveBrecha && <p className="m2-nota">{t.conBrecha(mensaje(textoBrecha ?? claveBrecha, lang))}<button type="button" className="m2-texto" onClick={() => { setClaveBrecha(null); abrir(null); }}>{t.verTodos}</button></p>}
+    {soloEnCurso && <p className="m2-nota">{t.conEvaluacion}<button type="button" className="m2-texto" onClick={() => { setSoloEnCurso(false); abrir(null); }}>{t.verTodos}</button></p>}
+    {soloSolicitudes && <p className="m2-nota">{t.soloSolicitudes}<button type="button" className="m2-texto" onClick={() => abrir(null)}>{t.verTodos}</button></p>}
+    <p role="status" className="m2-nota">{cuenta(alumnos.length, t.alumno, t.alumnos)}</p>
     <ul className="v-filas">{[...alumnos].sort((a, b) => Number(!estadoAlumno(estado, a.id).corto) - Number(!estadoAlumno(estado, b.id).corto) || a.grupo - b.grupo || a.nombre.localeCompare(b.nombre, 'es')).map(p => {
       // La píldora aparece solo en quien tiene una evaluación abierta: es lo que distingue su fila.
       const { marca, corto } = estadoAlumno(estado, p.id);
-      return <li className="v-fila" key={p.id}><FilaEstado marca={marca} estado={corto} texto={p.nombre}
-        nota={`${porTipo ? lugarPorTipo(p.id, estado).lista : lugarDe(p.id, estado)} · Grupo ${p.grupo}`} alTocar={() => abrir('alumno:' + p.id)} /></li>;
+      return <li className="v-fila" key={p.id}><FilaEstado marca={marca} estado={corto && (t.corto[corto] ?? corto)} texto={p.nombre}
+        nota={`${mensaje(porTipo ? lugarPorTipo(p.id, estado).lista : lugarDe(p.id, estado), lang)} · ${t.grupoN(p.grupo)}`} alTocar={() => abrir('alumno:' + p.id)} /></li>;
     })}</ul>
-    <Accesos titulo="Seguimiento" ids={['mensajes', 'observaciones', 'necesidades']} />
+    <Accesos titulo={t.seguimiento} ids={['mensajes', 'observaciones', 'necesidades']} />
     {detalle === 'incorporar' && <Incorporar onCerrar={() => abrir(null)} />}
   </>;
 }
