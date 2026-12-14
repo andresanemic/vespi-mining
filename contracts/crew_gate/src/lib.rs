@@ -80,17 +80,15 @@ pub struct Period {
     pub hito: u32,
 }
 
-/// Storage keys. Instance: Vk, Anchor, NextPeriod. Persistent: everything else.
+/// Storage keys. Instance: Vk, Anchor. Persistent: everything else.
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
     Vk,
     Anchor,
-    NextPeriod,
     Root(Address),
     Revoked(Address, u32),
     Period(u64),
-    PeriodOf(Address, u32),
     Nullifier(u64, BytesN<32>),
 }
 
@@ -107,7 +105,6 @@ impl CrewGate {
         let s = env.storage().instance();
         s.set(&DataKey::Vk, &vk);
         s.set(&DataKey::Anchor, &anchor);
-        s.set(&DataKey::NextPeriod, &1u64);
         s.extend_ttl(TTL, TTL);
     }
 
@@ -138,7 +135,7 @@ impl CrewGate {
     // Payment -------------------------------------------------------------------------------
 
     /// Opens a period on an escrow whose sole approver is this contract and that `owner` can release.
-    /// One period per escrow and milestone. Period ids start at 1.
+    /// One period per escrow and milestone; its id is derived from them (see `period::id_of`).
     #[allow(clippy::too_many_arguments)]
     pub fn open_period(
         env: Env,

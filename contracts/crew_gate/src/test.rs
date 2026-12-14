@@ -26,10 +26,10 @@ mod anchor_wasm {
     #[allow(dead_code)]
     pub trait ReceiptAnchorApi {
         fn anchor(env: Env, signer: Address, receipt_hash: BytesN<32>);
-        fn anchored(env: Env, receipt_hash: BytesN<32>) -> Option<Address>;
+        fn anchored(env: Env, signer: Address, receipt_hash: BytesN<32>) -> bool;
     }
 
-    /// Reads a built wasm and refuses it if any source file of its crate is newer.
+    /// Reads a built wasm and refuses it if any source file of its crate (tests aside) is newer.
     pub fn built(name: &str) -> std::vec::Vec<u8> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let path = root.join(std::format!("target/wasm32v1-none/release/{name}.wasm"));
@@ -37,7 +37,7 @@ mod anchor_wasm {
         let built = std::fs::metadata(&path).unwrap().modified().unwrap();
         for f in std::fs::read_dir(root.join(name).join("src")).unwrap() {
             let f = f.unwrap();
-            if f.file_name() != "test.rs" {
+            if !f.file_name().to_string_lossy().starts_with("test") {
                 assert!(f.metadata().unwrap().modified().unwrap() <= built, "stale {name}.wasm: rebuild");
             }
         }
@@ -203,6 +203,18 @@ fn milestone(env: &Env, receiver: &Address) -> Milestone {
 
 fn escrow_with(env: &Env, approvers: Vec<Address>, release_signers: Vec<Address>) -> Address {
     let id = env.register(MockEscrow, ());
+    fill_escrow(env, &id, approvers, release_signers);
+    id
+}
+
+/// A mock escrow at a fixed address, so the period id derived from it is known in advance.
+fn escrow_at(env: &Env, at: &Address, approvers: Vec<Address>, release_signers: Vec<Address>) -> Address {
+    let id = env.register_at(at, MockEscrow, ());
+    fill_escrow(env, &id, approvers, release_signers);
+    id
+}
+
+fn fill_escrow(env: &Env, id: &Address, approvers: Vec<Address>, release_signers: Vec<Address>) {
     let contractor = Address::generate(env);
     let e = Escrow {
         description: String::from_str(env, "Demo month"),
@@ -222,8 +234,7 @@ fn escrow_with(env: &Env, approvers: Vec<Address>, release_signers: Vec<Address>
         title: String::from_str(env, "Demo month"),
         trustline: Trustline { address: Address::generate(env) },
     };
-    MockEscrowClient::new(env, &id).set_escrow(&e);
-    id
+    MockEscrowClient::new(env, id).set_escrow(&e);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -235,6 +246,8 @@ struct T {
     anchor: ReceiptAnchorClient<'static>,
     issuer: Address,
     owner: Address,
+    /// The vectors' escrow: its milestone 0 gives the period id the vectors' contexts use.
+    escrow: Address,
 }
 
 fn setup() -> T {
@@ -249,11 +262,19 @@ fn setup() -> T {
     // crew_gate lives at the address the vectors used for their contexts.
     let gate_id = Address::from_str(&env, str_of(&v, &["crewGate"]));
     env.register_at(&gate_id, CrewGate, (vk_from(&env, &v), anchor_id.clone()));
+    let owner = Address::generate(&env);
+    let escrow = escrow_at(
+        &env,
+        &Address::from_str(&env, str_of(&v, &["escrow"])),
+        vec![&env, gate_id.clone()],
+        vec![&env, owner.clone()],
+    );
     T {
         gate: CrewGateClient::new(&env, &gate_id),
         anchor: ReceiptAnchorClient::new(&env, &anchor_id),
         issuer: Address::generate(&env),
-        owner: Address::generate(&env),
+        owner,
+        escrow,
         env,
         v,
     }
@@ -269,12 +290,27 @@ impl T {
     fn issue_vector_root(&self) {
         self.gate.issue(&self.issuer, &self.root(), &self.receipt(9));
     }
+    /// The vectors' escrow, with crew_gate as sole approver and the owner as release signer.
     fn good_escrow(&self) -> Address {
+        self.escrow.clone()
+    }
+    /// Another escrow like it, at a fresh address.
+    fn other_escrow(&self) -> Address {
         escrow_with(&self.env, vec![&self.env, self.gate.address.clone()], vec![&self.env, self.owner.clone()])
     }
-    /// Opens the vector's period (equipo 1, mask 15, control date 20261207) on a fresh escrow.
+    /// The period id the vectors' contexts were made for.
+    fn vector_period(&self) -> u64 {
+        str_of(&self.v, &["periodId"]).parse().unwrap()
+    }
+    /// Opens the vectors' period (equipo 1, mask 15, control date 20261207) on milestone 0 of their escrow.
     fn open(&self, cupos: u32) -> (u64, Address) {
         let escrow = self.good_escrow();
+        let id = self.gate.open_period(&self.owner, &self.issuer, &1, &15, &20261207, &cupos, &escrow, &0);
+        (id, escrow)
+    }
+    /// Opens the same kind of period on another escrow: another period id, another context.
+    fn open_other(&self, cupos: u32) -> (u64, Address) {
+        let escrow = self.other_escrow();
         let id = self.gate.open_period(&self.owner, &self.issuer, &1, &15, &20261207, &cupos, &escrow, &0);
         (id, escrow)
     }
@@ -300,7 +336,7 @@ fn issue_publishes_the_root_and_anchors_in_one_call() {
     let auths = t.env.auths();
 
     assert_eq!(t.gate.current_root(&t.issuer), Some(root.clone()));
-    assert_eq!(t.anchor.anchored(&receipt), Some(t.issuer.clone()));
+    assert!(t.anchor.anchored(&t.issuer, &receipt));
 
     // One authorization by the issuer covers issue() and the nested anchor().
     assert_eq!(auths.len(), 1);
@@ -343,7 +379,8 @@ fn issue_from_another_address_fails() {
     }]);
     assert!(t.gate.try_issue(&t.issuer, &root, &receipt).is_err());
     assert_eq!(t.gate.current_root(&t.issuer), None);
-    assert_eq!(t.anchor.anchored(&receipt), None);
+    assert!(!t.anchor.anchored(&t.issuer, &receipt));
+    assert!(!t.anchor.anchored(&other, &receipt));
 }
 
 #[test]
@@ -352,12 +389,26 @@ fn issue_with_an_already_anchored_receipt_fails_with_already_anchored() {
     t.env.mock_all_auths();
     let receipt = t.receipt(8);
     t.gate.issue(&t.issuer, &t.root(), &receipt);
-    let other = Address::generate(&t.env);
     let after = root_hex(&t.env, &t.v, "rootAfterRevoking0Hex");
-    // The anchor contract's own error code would read as NoRoot; crew_gate names it.
-    assert_eq!(t.gate.try_issue(&other, &after, &receipt), Err(Ok(Error::AlreadyAnchored)));
-    assert_eq!(t.gate.current_root(&other), None);
-    assert_eq!(t.anchor.anchored(&receipt), Some(t.issuer.clone()));
+    // The same issuer and the same receipt again. The anchor contract's own error code would read
+    // as NoRoot; crew_gate names it, and the root does not change.
+    assert_eq!(t.gate.try_issue(&t.issuer, &after, &receipt), Err(Ok(Error::AlreadyAnchored)));
+    assert_eq!(t.gate.current_root(&t.issuer), Some(t.root()));
+    assert!(t.anchor.anchored(&t.issuer, &receipt));
+}
+
+#[test]
+fn a_third_party_anchoring_the_same_hash_under_its_own_address_does_not_block_the_real_signer() {
+    let t = setup();
+    t.env.mock_all_auths();
+    let squatter = Address::generate(&t.env);
+    let receipt = t.receipt(0x45);
+    // The squatter sees the receipt hash first and anchors it under its own address.
+    t.anchor.anchor(&squatter, &receipt);
+    t.gate.issue(&t.issuer, &t.root(), &receipt);
+    assert_eq!(t.gate.current_root(&t.issuer), Some(t.root()));
+    assert!(t.anchor.anchored(&t.issuer, &receipt));
+    assert!(t.anchor.anchored(&squatter, &receipt));
 }
 
 #[test]
@@ -570,7 +621,7 @@ fn a_valid_proof_counts_one() {
     t.env.mock_all_auths();
     t.issue_vector_root();
     let (id, _) = t.open(3);
-    assert_eq!(id, 1, "periods start at 1");
+    assert_eq!(id, t.vector_period(), "the id is derived from the escrow and the milestone");
     let op = t.case("operator");
     assert_eq!(t.gate.submit(&id, &op.proof, &op.nullifier), 1);
     assert_eq!(t.gate.period(&id).count, 1);
@@ -604,9 +655,10 @@ fn a_proof_for_another_period_counts_zero() {
     t.env.mock_all_auths();
     t.issue_vector_root();
     let (first, _) = t.open(3);
-    let (second, _) = t.open(3);
-    assert_eq!((first, second), (1, 2));
-    let op = t.case("operator"); // made with the context of period 1
+    let (second, _) = t.open_other(3);
+    assert_eq!(first, t.vector_period());
+    assert_ne!(first, second);
+    let op = t.case("operator"); // made with the context of the vectors' period
     assert_eq!(t.gate.try_submit(&second, &op.proof, &op.nullifier), Err(Ok(Error::InvalidProof)));
     assert_eq!(t.gate.period(&second).count, 0);
 }
@@ -618,7 +670,7 @@ fn a_proof_for_another_equipment_counts_zero() {
     t.issue_vector_root();
     let escrow = t.good_escrow();
     let id = t.gate.open_period(&t.owner, &t.issuer, &2, &15, &20261207, &3, &escrow, &0);
-    assert_eq!(id, 1);
+    assert_eq!(id, t.vector_period(), "same context as the proof: only the equipment differs");
     let op = t.case("operator"); // equipo 1
     assert_eq!(t.gate.try_submit(&id, &op.proof, &op.nullifier), Err(Ok(Error::InvalidProof)));
     assert_eq!(t.gate.period(&id).count, 0);
@@ -699,13 +751,51 @@ fn open_period_fails_when_owner_is_not_a_release_signer() {
 fn open_period_fails_when_a_period_exists_for_that_escrow_and_milestone() {
     let t = setup();
     t.env.mock_all_auths();
-    let (_, escrow) = t.open(3);
+    let (first, escrow) = t.open(3);
     assert_eq!(
         t.gate.try_open_period(&t.owner, &t.issuer, &1, &15, &20261207, &3, &escrow, &0),
         Err(Ok(Error::PeriodExists))
     );
-    // The other milestone of the same escrow is free.
-    assert_eq!(t.gate.open_period(&t.owner, &t.issuer, &1, &15, &20261207, &3, &escrow, &1), 2);
+    // The other milestone of the same escrow is free, with its own id.
+    let second = t.gate.open_period(&t.owner, &t.issuer, &1, &15, &20261207, &3, &escrow, &1);
+    assert_ne!(second, first);
+    assert_eq!(second, period_id_by_hand(&t.env, str_of(&t.v, &["escrow"]), 1));
+}
+
+/// sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian), first 8 bytes big-endian.
+fn period_id_by_hand(env: &Env, escrow: &str, hito: u32) -> u64 {
+    let mut b = Bytes::from_slice(env, escrow.as_bytes());
+    b.extend_from_array(&hito.to_be_bytes());
+    let d = env.crypto().sha256(&b).to_array();
+    u64::from_be_bytes(d[..8].try_into().unwrap())
+}
+
+#[test]
+fn two_periods_opened_for_different_escrows_get_different_ids_that_do_not_depend_on_call_order() {
+    // A second fixed escrow address (a known valid contract strkey).
+    const OTHER: &str = "CDB5XX5DQS5FZJGY27AE3EDXM4ZT5ABVP7GCOLAVM7ESNCBTMTBMRFUG";
+    let ids = |first_vector: bool| {
+        let t = setup();
+        t.env.mock_all_auths();
+        let e = &t.env;
+        let other = escrow_at(e, &Address::from_str(e, OTHER), vec![e, t.gate.address.clone()], vec![e, t.owner.clone()]);
+        let open = |escrow: &Address| t.gate.open_period(&t.owner, &t.issuer, &1, &15, &20261207, &3, escrow, &0);
+        if first_vector {
+            let a = open(&t.escrow);
+            (a, open(&other))
+        } else {
+            let b = open(&other);
+            (open(&t.escrow), b)
+        }
+    };
+    let (a1, b1) = ids(true);
+    let (a2, b2) = ids(false);
+    assert_eq!((a1, b1), (a2, b2), "ids depend on call order");
+    assert_ne!(a1, b1);
+    let t = setup();
+    assert_eq!(a1, t.vector_period());
+    assert_eq!(a1, period_id_by_hand(&t.env, str_of(&t.v, &["escrow"]), 0));
+    assert_eq!(b1, period_id_by_hand(&t.env, OTHER, 0));
 }
 
 #[test]
@@ -854,10 +944,11 @@ fn period_context_and_gate_context_match_the_documented_byte_layout() {
     // By hand: sha256(address ASCII || "period" || id as u64 big-endian), top byte zeroed.
     let mut p = Bytes::from_slice(env, addr.as_bytes());
     p.extend_from_slice(b"period");
-    p.extend_from_array(&1u64.to_be_bytes());
+    let id = t.vector_period();
+    p.extend_from_array(&id.to_be_bytes());
     let mut want: [u8; 32] = env.crypto().sha256(&p).to_array();
     want[0] = 0;
-    let got = t.gate.period_context(&1);
+    let got = t.gate.period_context(&id);
     assert_eq!(got.to_array(), want);
     // And the value the circuit vectors computed on their own.
     assert_eq!(got.to_array(), arr::<32>(str_of(&t.v, &["contextsHex", "period"])));
@@ -873,7 +964,7 @@ fn period_context_and_gate_context_match_the_documented_byte_layout() {
     assert_eq!(got.to_array(), want);
     assert_eq!(got.to_array(), arr::<32>(str_of(&t.v, &["contextsHex", "gate"])));
 
-    assert_ne!(t.gate.period_context(&2), t.gate.period_context(&1));
+    assert_ne!(t.gate.period_context(&(id + 1)), t.gate.period_context(&id));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -901,7 +992,7 @@ fn every_persistent_write_lives_at_least_1_000_000_ledgers() {
             assert!(s.persistent().get_ttl(&k) >= TTL, "entry {n}");
             n += 1;
         }
-        assert_eq!(n, 5);
+        assert_eq!(n, 4);
     });
 }
 

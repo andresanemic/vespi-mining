@@ -2,8 +2,8 @@
 
 Two Soroban contracts (soroban-sdk 29.0.1, target `wasm32v1-none`).
 
-- `receipt_anchor`: `anchor(signer, receipt_hash)` requires the signer's authorization, stores the pair and emits `("anchor", signer) -> receipt_hash`; `anchored(receipt_hash)` returns the signer. A hash anchors once.
-- `crew_gate`: the credential registry (one root per issuer, a revocation bit per leaf), the Groth16 verifier for the `Vigencia(10)` circuit, the monthly crew periods that approve a Trustless Work milestone, and the read-only gate check. The verification key and the `receipt_anchor` address are fixed by `__constructor`.
+- `receipt_anchor`: `anchor(signer, receipt_hash)` requires the signer's authorization, stores the pair `(signer, receipt_hash)` and emits `("anchor", signer) -> receipt_hash`; `anchored(signer, receipt_hash)` says whether that signer anchored that hash. Each pair anchors once; anchoring someone else's hash under another address does not block its signer.
+- `crew_gate`: the credential registry (one root per issuer, a revocation bit per leaf), the Groth16 verifier for the `Vigencia(10)` circuit, the monthly crew periods that approve a Trustless Work milestone (a period's id is the first 8 bytes, big-endian, of `sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian)`), and the read-only gate check. The verification key and the `receipt_anchor` address are fixed by `__constructor`.
 
 Every persistent entry, the instances and the code are kept alive for 1,000,000 ledgers.
 

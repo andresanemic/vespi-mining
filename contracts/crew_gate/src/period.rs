@@ -2,12 +2,24 @@
 
 use crate::escrow_client::EscrowClient;
 use crate::{context, registry, verifier, DataKey, Error, Period, Proof, TTL};
-use soroban_sdk::{vec, Address, BytesN, Env};
+use soroban_sdk::{vec, Address, Bytes, BytesN, Env};
 
 fn save(env: &Env, id: u64, p: &Period) {
     let key = DataKey::Period(id);
     env.storage().persistent().set(&key, p);
     env.storage().persistent().extend_ttl(&key, TTL, TTL);
+}
+
+/// The period id of an escrow milestone: the first 8 bytes, as a u64 big-endian, of
+/// sha256(escrow address as 56 ASCII chars || milestone as u32 big-endian). It depends on nothing
+/// shared, so two visits opening their months at the same time never touch the same entry.
+pub fn id_of(env: &Env, escrow: &Address, hito: u32) -> u64 {
+    let mut data = Bytes::from(escrow.to_string());
+    data.extend_from_array(&hito.to_be_bytes());
+    let digest = env.crypto().sha256(&data).to_array();
+    let mut first = [0u8; 8];
+    first.copy_from_slice(&digest[..8]);
+    u64::from_be_bytes(first)
 }
 
 pub fn get(env: &Env, id: u64) -> Result<Period, Error> {
@@ -44,16 +56,12 @@ pub fn open(
     if hito >= e.milestones.len() {
         return Err(Error::InvalidPeriod);
     }
-    let of = DataKey::PeriodOf(escrow.clone(), hito);
-    if env.storage().persistent().has(&of) {
+    let id = id_of(env, &escrow, hito);
+    if env.storage().persistent().has(&DataKey::Period(id)) {
         return Err(Error::PeriodExists);
     }
-    let id: u64 = env.storage().instance().get(&DataKey::NextPeriod).unwrap_or(1);
-    env.storage().instance().set(&DataKey::NextPeriod, &(id + 1));
     let p = Period { issuer, equipo, mascara, fecha_control, cupos, count: 0, approved: false, escrow, hito };
     save(env, id, &p);
-    env.storage().persistent().set(&of, &id);
-    env.storage().persistent().extend_ttl(&of, TTL, TTL);
     Ok(id)
 }
 
@@ -107,6 +115,6 @@ pub fn approve(env: &Env, id: u64) -> Result<(), Error> {
 
 #[cfg(test)]
 pub fn keys(env: &Env, id: u64, nullifier: &BytesN<32>) -> std::vec::Vec<DataKey> {
-    let p = get(env, id).unwrap();
-    std::vec![DataKey::Period(id), DataKey::PeriodOf(p.escrow, p.hito), DataKey::Nullifier(id, nullifier.clone())]
+    let _ = get(env, id).unwrap();
+    std::vec![DataKey::Period(id), DataKey::Nullifier(id, nullifier.clone())]
 }

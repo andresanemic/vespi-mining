@@ -1,6 +1,6 @@
 #![no_std]
-//! Receipt anchor: the signer authorizes, the contract stores receipt hash -> signer and emits an event.
-//! The stored pair is the same one the event carries, so an anchor can be read after the RPC drops events.
+//! Receipt anchor: the signer authorizes, the contract stores the pair (signer, receipt hash) and emits it.
+//! The stored pair is the one the event carries, so an anchor can be read after the RPC drops events.
 
 use soroban_sdk::{contract, contracterror, contractevent, contractimpl, Address, BytesN, Env};
 
@@ -26,23 +26,25 @@ pub struct ReceiptAnchor;
 
 #[contractimpl]
 impl ReceiptAnchor {
-    /// The signer authorizes; the pair (receipt_hash, signer) is stored and emitted. A hash anchors once.
+    /// The signer authorizes; the pair (signer, receipt_hash) is stored and emitted. Each pair anchors
+    /// once. Keying by the pair means nobody can block a signer by anchoring its hash first.
     pub fn anchor(env: Env, signer: Address, receipt_hash: BytesN<32>) -> Result<(), Error> {
         signer.require_auth();
         let store = env.storage().persistent();
-        if store.has(&receipt_hash) {
+        let key = (signer.clone(), receipt_hash.clone());
+        if store.has(&key) {
             return Err(Error::AlreadyAnchored);
         }
-        store.set(&receipt_hash, &signer);
-        store.extend_ttl(&receipt_hash, TTL, TTL);
+        store.set(&key, &true);
+        store.extend_ttl(&key, TTL, TTL);
         env.storage().instance().extend_ttl(TTL / 2, TTL);
         Anchored { signer, receipt_hash }.publish(&env);
         Ok(())
     }
 
-    /// The wallet that anchored this receipt hash, if any.
-    pub fn anchored(env: Env, receipt_hash: BytesN<32>) -> Option<Address> {
-        env.storage().persistent().get(&receipt_hash)
+    /// Whether this signer anchored this receipt hash.
+    pub fn anchored(env: Env, signer: Address, receipt_hash: BytesN<32>) -> bool {
+        env.storage().persistent().has(&(signer, receipt_hash))
     }
 }
 

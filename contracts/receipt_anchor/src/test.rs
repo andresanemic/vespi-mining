@@ -29,7 +29,7 @@ fn anchor_without_auth_fails() {
     let (env, _id, client) = setup();
     let signer = Address::generate(&env);
     assert!(client.try_anchor(&signer, &hash(&env, 1)).is_err());
-    assert_eq!(client.anchored(&hash(&env, 1)), None);
+    assert!(!client.anchored(&signer, &hash(&env, 1)));
 }
 
 #[test]
@@ -56,20 +56,34 @@ fn anchor_emits_signer_and_hash_and_stores_the_pair() {
             )
         ]
     );
-    assert_eq!(client.anchored(&h), Some(signer));
-    assert_eq!(client.anchored(&hash(&env, 3)), None);
+    assert!(client.anchored(&signer, &h));
+    assert!(!client.anchored(&signer, &hash(&env, 3)));
+    assert!(!client.anchored(&Address::generate(&env), &h));
 }
 
 #[test]
-fn anchoring_the_same_hash_twice_fails_with_already_anchored() {
+fn the_same_signer_anchoring_the_same_hash_twice_fails_with_already_anchored() {
     let (env, _id, client) = setup();
     env.mock_all_auths();
-    let first = Address::generate(&env);
-    let second = Address::generate(&env);
+    let signer = Address::generate(&env);
     let h = hash(&env, 4);
-    client.anchor(&first, &h);
-    assert_eq!(client.try_anchor(&second, &h), Err(Ok(Error::AlreadyAnchored)));
-    assert_eq!(client.anchored(&h), Some(first));
+    client.anchor(&signer, &h);
+    assert_eq!(client.try_anchor(&signer, &h), Err(Ok(Error::AlreadyAnchored)));
+    assert!(client.anchored(&signer, &h));
+}
+
+#[test]
+fn a_third_party_anchoring_the_same_hash_under_its_own_address_does_not_block_the_real_signer() {
+    let (env, _id, client) = setup();
+    env.mock_all_auths();
+    let signer = Address::generate(&env);
+    let squatter = Address::generate(&env);
+    let h = hash(&env, 6);
+    // The squatter sees the hash first and anchors it under its own address.
+    client.anchor(&squatter, &h);
+    client.anchor(&signer, &h);
+    assert!(client.anchored(&signer, &h));
+    assert!(client.anchored(&squatter, &h));
 }
 
 #[test]
@@ -77,7 +91,8 @@ fn the_stored_entry_ttl_is_at_least_1_000_000_ledgers() {
     let (env, id, client) = setup();
     env.mock_all_auths();
     let h = hash(&env, 5);
-    client.anchor(&Address::generate(&env), &h);
-    let ttl = env.as_contract(&id, || env.storage().persistent().get_ttl(&h));
+    let signer = Address::generate(&env);
+    client.anchor(&signer, &h);
+    let ttl = env.as_contract(&id, || env.storage().persistent().get_ttl(&(signer.clone(), h.clone())));
     assert!(ttl >= TTL, "entry ttl {ttl}");
 }
