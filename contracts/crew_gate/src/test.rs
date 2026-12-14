@@ -8,7 +8,7 @@ use soroban_sdk::{
     symbol_short,
     testutils::{
         storage::{Instance as _, Persistent as _},
-        Address as _, AuthorizedFunction, Ledger as _, MockAuth, MockAuthInvoke,
+        Address as _, AuthorizedFunction, Events as _, Ledger as _, MockAuth, MockAuthInvoke,
     },
     vec, Address, Bytes, BytesN, Env, IntoVal, String, Symbol, Vec,
 };
@@ -489,16 +489,20 @@ fn the_vector_proof_verifies_an_altered_proof_does_not() {
 }
 
 #[test]
-fn the_constructor_rejects_a_key_with_the_wrong_number_of_public_inputs() {
-    let env = Env::default();
+fn the_constructor_accepts_seven_ic_points_and_rejects_zero_six_and_eight() {
     let v = vectors();
-    let mut vk = vk_from(&env, &v);
-    vk.ic.pop_back();
-    let anchor = anchor_wasm::register(&env);
-    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        env.register(CrewGate, (vk, anchor));
-    }));
-    assert!(r.is_err());
+    let deploys = |change: &dyn Fn(&Env, &mut VerificationKey)| {
+        let env = Env::default();
+        env.cost_estimate().budget().reset_unlimited();
+        let mut vk = vk_from(&env, &v);
+        change(&env, &mut vk);
+        let anchor = anchor_wasm::register(&env);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| env.register(CrewGate, (vk, anchor)))).is_ok()
+    };
+    assert!(deploys(&|_, _| {}), "the vectors' key, 7 points");
+    assert!(!deploys(&|_, vk| vk.ic.pop_back().map(|_| ()).unwrap()), "6 points");
+    assert!(!deploys(&|_, vk| vk.ic.push_back(vk.ic.get(0).unwrap())), "8 points");
+    assert!(!deploys(&|e, vk| vk.ic = Vec::new(e)), "0 points");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -919,16 +923,62 @@ fn check_is_true_for_a_valid_proof_and_false_otherwise() {
 }
 
 #[test]
-fn check_writes_nothing() {
+fn check_writes_nothing_needs_no_signature_and_passes_twice() {
     let t = setup();
     t.env.mock_all_auths();
     t.issue_vector_root();
     let at_gate = t.case("operatorAtGate");
     let gate = t.gate_name();
+    let e = &t.env;
+    let entries = e.to_ledger_snapshot().ledger_entries;
+    let instance_ttl = e.as_contract(&t.gate.address, || e.storage().instance().get_ttl());
     // Shown twice the same day at the same gate: both pass (the README declares it).
     assert!(t.gate.check(&t.issuer, &gate, &1, &15, &20261207, &at_gate.proof, &at_gate.nullifier));
+    assert!(t.env.auths().is_empty(), "check asked for a signature");
+    assert!(e.events().all().events().is_empty(), "check emitted an event");
     assert!(t.gate.check(&t.issuer, &gate, &1, &15, &20261207, &at_gate.proof, &at_gate.nullifier));
-    assert!(t.env.auths().is_empty());
+    assert!(!t.gate.check(&t.issuer, &gate, &1, &15, &20261208, &at_gate.proof, &at_gate.nullifier));
+    // Same entries, same values, same lifetimes, and the instance was not extended.
+    assert_eq!(e.to_ledger_snapshot().ledger_entries, entries, "check changed the ledger");
+    assert_eq!(e.as_contract(&t.gate.address, || e.storage().instance().get_ttl()), instance_ttl);
+}
+
+#[test]
+fn the_built_crew_gate_wasm_fills_the_vectors_period_and_approves() {
+    // The same flow as the native tests, but executing crew_gate's compiled wasm.
+    let env = Env::default();
+    env.cost_estimate().budget().reset_unlimited();
+    env.ledger().with_mut(|l| {
+        l.sequence_number = 1_000;
+        l.max_entry_ttl = 3_110_400;
+    });
+    env.mock_all_auths();
+    let v = vectors();
+    let anchor = ReceiptAnchorClient::new(&env, &anchor_wasm::register(&env));
+    let gate_id = Address::from_str(&env, str_of(&v, &["crewGate"]));
+    env.register_at(&gate_id, anchor_wasm::built("crew_gate").as_slice(), (vk_from(&env, &v), anchor.address.clone()));
+    let gate = CrewGateClient::new(&env, &gate_id);
+    let (issuer, owner) = (Address::generate(&env), Address::generate(&env));
+    let escrow = escrow_at(&env, &Address::from_str(&env, str_of(&v, &["escrow"])), vec![&env, gate_id.clone()], vec![&env, owner.clone()]);
+
+    let receipt = BytesN::from_array(&env, &[9; 32]);
+    gate.issue(&issuer, &root_hex(&env, &v, "rootHex"), &receipt);
+    assert!(anchor.anchored(&issuer, &receipt));
+    let id = gate.open_period(&owner, &issuer, &1, &15, &20261207, &2, &escrow, &0);
+    assert_eq!(id, str_of(&v, &["periodId"]).parse::<u64>().unwrap());
+    let op = case(&env, &v, "operator");
+    let mate = case(&env, &v, "crewmate");
+    assert_eq!(gate.submit(&id, &op.proof, &op.nullifier), 1);
+    assert_eq!(gate.try_submit(&id, &op.proof, &op.nullifier), Err(Ok(Error::NullifierUsed)));
+    assert_eq!(gate.try_submit(&id, &op.proof, &plus_r(&op.nullifier)), Err(Ok(Error::NullifierOutOfRange)));
+    assert_eq!(gate.try_approve(&id), Err(Ok(Error::Incomplete)));
+    assert_eq!(gate.submit(&id, &mate.proof, &mate.nullifier), 2);
+    env.set_auths(&[]);
+    gate.approve(&id);
+    let m = MockEscrowClient::new(&env, &escrow).get_escrow().milestones.get(0).unwrap();
+    assert_eq!(m.approvals.approved_by, vec![&env, gate_id.clone()]);
+    let g = case(&env, &v, "operatorAtGate");
+    assert!(gate.check(&issuer, &String::from_str(&env, "ramp-1"), &1, &15, &20261207, &g.proof, &g.nullifier));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1010,3 +1060,6 @@ fn submit_cost_is_reported() {
     std::println!("submit with six public inputs: cpu instructions {cpu}, memory bytes {mem}");
     assert!(cpu > 0);
 }
+
+#[path = "test_review.rs"]
+mod review;
