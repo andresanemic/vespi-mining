@@ -17,4 +17,4 @@ Each file opens with three comment lines that say where it comes from; the diges
 
 ## License
 
-Copyright 2026 andresanemic. Licensed under the Apache License, Version 2.0 (`https://www.apache.org/licenses/LICENSE-2.0`). The upstream `LICENSE` and `NOTICE` files are at the root of that repository, at the same commit.
+The kernel is licensed under the Apache License, Version 2.0. Its upstream `LICENSE` and `NOTICE` files, from the same commit `77bceb0`, are copied verbatim next to this file.

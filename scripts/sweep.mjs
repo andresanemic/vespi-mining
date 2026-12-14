@@ -32,7 +32,11 @@ const escape = s => s.normalize('NFC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').re
 const plainPattern = term => new RegExp((/^[\p{L}\p{N}]/u.test(term) ? '(?<![\\p{L}\\p{N}_])' : '') + escape(term), 'giu');
 
 const RULES = [];
-for (const [cls, terms] of Object.entries(PLAIN)) for (const t of terms) RULES.push({ cls, re: plainPattern(decode(t)) });
+// The vendored kernel ships its upstream NOTICE verbatim, as Apache 2.0 requires; it carries the author's name.
+const KERNEL_NOTICE = 'app/src/lib/kernel/NOTICE';
+for (const [cls, terms] of Object.entries(PLAIN)) for (const t of terms) {
+  RULES.push({ cls, re: plainPattern(decode(t)), ...(cls === 'owner-name' ? { skip: path => path.replaceAll('\\', '/').endsWith(KERNEL_NOTICE) } : {}) });
+}
 // The interface audit's finding code, as a whole word and in capitals (lowercase byte runs in binary keys are noise),
 // outside the lockfile (a package version contains it).
 RULES.push({ cls: 'audit', re: new RegExp('(?<![\\p{L}\\p{N}_-])' + decode('SS00') + '(?![\\p{L}\\p{N}_])', 'gu'), skip: path => path.endsWith('package-lock.json') });
