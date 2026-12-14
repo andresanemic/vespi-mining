@@ -15,22 +15,48 @@ import Hoja from '../Hoja';
 import RegistroFirmas from '../RegistroFirmas';
 import { dia, nombre } from '../formato';
 import { useMaqueta } from '../useMaqueta';
+import { useLang, type Lang } from '@/lib/i18n';
+import { etiqueta } from '@/lib/lab/v2/etiquetas';
+
+const es = {
+  calidad: 'Revisión de calidad', certificacionesDe: (quien: string) => <>Certificaciones de {quien}. </>, verTodas: 'Ver todas',
+  nota: (programa: string, equipo: string, quien: string) => `${programa} · ${equipo} · certificó ${quien}`, sinRevisar: 'No hay certificados por revisar.',
+  porValidar: 'Por validar', enRevision: 'En revisión de calidad', anulada: 'Anulada', revisada: 'Revisada', tituloInstructor: (quien: string) => <>Certificaciones de {quien}</>,
+  recientes: 'Las de los últimos siete días.', todas: 'Todas las que ha certificado.', bandeja: 'Ver la bandeja completa', certificadoEl: ' · certificado el ',
+  anular: 'Anular certificación', revisar: 'Revisar certificado', revisaQuien: 'Revisa quién firmó cada paso y registra el resultado.', firmas: 'Firmas',
+  pasos: ['Solicitó', 'Certificó', 'Validó'], tuValidaste: 'Tú validaste este certificado.', registrar: 'Registrar como revisada', anularBoton: 'Anular',
+  dejaDe: 'La autorización deja de estar vigente. Las tres firmas y esta anulación quedan en el historial.', motivo: 'Motivo', escribeMotivo: 'Escribe el motivo.',
+  volver: 'Volver a la revisión',
+};
+const en: typeof es = {
+  calidad: 'Quality review', certificacionesDe: (quien: string) => <>Certifications by {quien}. </>, verTodas: 'See all',
+  nota: (programa: string, equipo: string, quien: string) => `${programa} · ${equipo} · certified by ${quien}`, sinRevisar: 'There are no certificates to review.',
+  porValidar: 'To validate', enRevision: 'In quality review', anulada: 'Revoked', revisada: 'Reviewed', tituloInstructor: (quien: string) => <>Certifications by {quien}</>,
+  recientes: 'The ones from the last seven days.', todas: 'All the ones they have certified.', bandeja: 'See the whole tray', certificadoEl: ' · certified on ',
+  anular: 'Revoke certification', revisar: 'Review certificate', revisaQuien: 'Check who signed each step and record the result.', firmas: 'Signatures',
+  pasos: ['Requested', 'Certified', 'Validated'], tuValidaste: 'You validated this certificate.', registrar: 'Record as reviewed', anularBoton: 'Revoke',
+  dejaDe: 'The authorization stops being valid. The three signatures and this revocation stay in the history.', motivo: 'Reason', escribeMotivo: 'Write the reason.',
+  volver: 'Back to the review',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
 
 /** Bandeja de la jefatura. `instructorId` la acota a las certificaciones de un instructor (desde una señal). */
 export function BandejaCalidad({ instructorId }: { instructorId?: string }) {
   const { estado, personaId, abrir } = useMaqueta();
   const todas = porRevisar(personaId, estado);
   const lista = instructorId ? todas.filter(r => r.pasos[1].personaId === instructorId) : todas;
+  const lang = useLang();
+  const t = COPY[lang];
   // Al llegar desde una señal, el foco va a esta bandeja: es lo que la señal nombró.
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (instructorId) titulo.current?.focus({ preventScroll: false }); }, [instructorId]);
   return <section className="v-bloque" aria-labelledby="m2-calidad-titulo">
-    <h2 id="m2-calidad-titulo" ref={titulo} tabIndex={-1}>Revisión de calidad</h2>
-    {instructorId && <p className="m2-nota">Certificaciones de {nombre(instructorId)}. <button type="button" className="m2-texto" onClick={() => abrir(null)}>Ver todas</button></p>}
+    <h2 id="m2-calidad-titulo" ref={titulo} tabIndex={-1}>{t.calidad}</h2>
+    {instructorId && <p className="m2-nota">{t.certificacionesDe(nombre(instructorId))}<button type="button" className="m2-texto" onClick={() => abrir(null)}>{t.verTodas}</button></p>}
     {lista.length ? <ul className="v-filas">{lista.map(r => <li className="v-fila" key={r.id}>
-      <FilaEstado marca="neutra" texto={nombre(r.alumnoId)} nota={`${r.programa} · ${r.equipo} · certificó ${nombre(r.pasos[1].personaId)}`}
+      <FilaEstado marca="neutra" texto={nombre(r.alumnoId)} nota={t.nota(r.programa, etiqueta('equipo', r.equipo, lang), nombre(r.pasos[1].personaId))}
         alTocar={() => abrir('revisar:' + r.id)} />
-    </li>)}</ul> : <p className="v-vacio">No hay certificados por revisar.</p>}
+    </li>)}</ul> : <p className="v-vacio">{t.sinRevisar}</p>}
   </section>;
 }
 
@@ -40,17 +66,19 @@ export function BandejaInstructor({ instructorId, cuales }: { instructorId: stri
   const lista = certificacionesDe(instructorId, cuales, estado, FECHA_MAQUETA, { rol: 'jefatura', personaId });
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => { titulo.current?.focus({ preventScroll: false }); }, [instructorId, cuales]);
-  const lugar = (r: Recibo) => siguienteRol(r) === 'jefatura' ? { texto: 'Por validar', destino: 'validar:' + r.id }
-    : estadoCalidad(r.id, estado) === 'en-revision' ? { texto: 'En revisión de calidad', destino: 'revisar:' + r.id }
-    : { texto: estadoCalidad(r.id, estado) === 'anulada' ? 'Anulada' : 'Revisada', destino: 'certificado:' + r.id };
+  const lang = useLang();
+  const t = COPY[lang];
+  const lugar = (r: Recibo) => siguienteRol(r) === 'jefatura' ? { texto: t.porValidar, destino: 'validar:' + r.id }
+    : estadoCalidad(r.id, estado) === 'en-revision' ? { texto: t.enRevision, destino: 'revisar:' + r.id }
+    : { texto: estadoCalidad(r.id, estado) === 'anulada' ? t.anulada : t.revisada, destino: 'certificado:' + r.id };
   // Un instructor de otra área, o uno sin certificaciones que mostrar, no abre bandeja: no hay nada suyo que esta jefatura vea.
   if (!lista.length) return null;
   return <section className="v-bloque" aria-labelledby="m2-bandeja-instructor" data-bandeja-instructor>
-    <h2 id="m2-bandeja-instructor" ref={titulo} tabIndex={-1}>Certificaciones de {nombre(instructorId)}</h2>
-    <p className="m2-nota">{cuales === 'recientes' ? 'Las de los últimos siete días.' : 'Todas las que ha certificado.'} <button type="button" className="m2-texto" onClick={() => abrir(null)}>Ver la bandeja completa</button></p>
+    <h2 id="m2-bandeja-instructor" ref={titulo} tabIndex={-1}>{t.tituloInstructor(nombre(instructorId))}</h2>
+    <p className="m2-nota">{cuales === 'recientes' ? t.recientes : t.todas} <button type="button" className="m2-texto" onClick={() => abrir(null)}>{t.bandeja}</button></p>
     <ul className="v-filas">{lista.map(r => <li className="v-fila" key={r.id}>
       <FilaEstado marca="neutra" estado={lugar(r).texto} texto={nombre(r.alumnoId)}
-        nota={<>{r.programa} · {r.equipo} · certificado el <span className="m2-junto">{dia(r.pasos[1].fecha ?? '')}</span></>} alTocar={() => abrir(lugar(r).destino)} />
+        nota={<>{r.programa} · {etiqueta('equipo', r.equipo, lang)}{t.certificadoEl}<span className="m2-junto">{dia(r.pasos[1].fecha ?? '', lang)}</span></>} alTocar={() => abrir(lugar(r).destino)} />
     </li>)}</ul>
   </section>;
 }
@@ -58,26 +86,28 @@ export function BandejaInstructor({ instructorId, cuales }: { instructorId: stri
 export function HojaRevision({ id, onCerrar }: { id: string; onCerrar: () => void }) {
   const { estado, personaId, despachar, aMano } = useMaqueta();
   const [anulando, setAnulando] = useState(false);
+  const lang = useLang();
+  const t = COPY[lang];
   const recibo = estado.recibos.find(r => r.id === id);
   if (!recibo) return null;
   const enRevision = estadoCalidad(id, estado) === 'en-revision';
-  return <Hoja titulo={anulando ? 'Anular certificación' : 'Revisar certificado'} ancho="amplio" animar={aMano} onCerrar={onCerrar}>
+  return <Hoja titulo={anulando ? t.anular : t.revisar} ancho="amplio" animar={aMano} onCerrar={onCerrar}>
     {!anulando && <>
-      <p>Revisa quién firmó cada paso y registra el resultado.</p>
-      <ul className="m2-firmas-revision" aria-label="Firmas">{recibo.pasos.map((paso, i) => <li key={paso.rol}>
-        <span>{['Solicitó', 'Certificó', 'Validó'][i]}</span><strong>{nombre(paso.personaId)}</strong><span className="m2-junto">{paso.fecha ? dia(paso.fecha) : ''}</span>
+      <p>{t.revisaQuien}</p>
+      <ul className="m2-firmas-revision" aria-label={t.firmas}>{recibo.pasos.map((paso, i) => <li key={paso.rol}>
+        <span>{t.pasos[i]}</span><strong>{nombre(paso.personaId)}</strong><span className="m2-junto">{paso.fecha ? dia(paso.fecha, lang) : ''}</span>
       </li>)}</ul>
-      {recibo.pasos[2].personaId === personaId && <p className="m2-nota">Tú validaste este certificado.</p>}
+      {recibo.pasos[2].personaId === personaId && <p className="m2-nota">{t.tuValidaste}</p>}
       <RegistroFirmas recibo={recibo} accion={enRevision && <div className="m2-acciones">
-        <button type="button" className="mobile-action" onClick={() => { if (despachar({ tipo: 'revisarCalidad', reciboId: id, resultado: 'revisada' })) onCerrar(); }}>Registrar como revisada</button>
-        <button type="button" className="mobile-text-action" onClick={() => setAnulando(true)}>Anular</button>
+        <button type="button" className="mobile-action" onClick={() => { if (despachar({ tipo: 'revisarCalidad', reciboId: id, resultado: 'revisada' })) onCerrar(); }}>{t.registrar}</button>
+        <button type="button" className="mobile-text-action" onClick={() => setAnulando(true)}>{t.anularBoton}</button>
       </div>} />
     </>}
     {anulando && <>
-      <p>La autorización deja de estar vigente. Las tres firmas y esta anulación quedan en el historial.</p>
-      <Formulario accion="Anular certificación" campos={[{ id: 'motivo', etiqueta: 'Motivo', multilinea: true, obligatorio: true, maximo: 400, validar: valor => valor.trim() ? undefined : 'Escribe el motivo.' }]}
+      <p>{t.dejaDe}</p>
+      <Formulario accion={t.anular} campos={[{ id: 'motivo', etiqueta: t.motivo, multilinea: true, obligatorio: true, maximo: 400, validar: valor => valor.trim() ? undefined : t.escribeMotivo }]}
         onGuardar={({ motivo }) => { if (despachar({ tipo: 'revisarCalidad', reciboId: id, resultado: 'anulada', motivo })) onCerrar(); }} />
-      <button type="button" className="m2-texto" onClick={() => setAnulando(false)}>Volver a la revisión</button>
+      <button type="button" className="m2-texto" onClick={() => setAnulando(false)}>{t.volver}</button>
     </>}
   </Hoja>;
 }

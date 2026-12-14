@@ -12,6 +12,8 @@ import { senalesPara, senalesRevisadasDe, type Senal } from '@/lib/lab/v2/senale
 import { ABEJAS } from '../arte';
 import Hoja from '../Hoja';
 import { useMaqueta } from '../useMaqueta';
+import { useLang, type Lang } from '@/lib/i18n';
+import { mensaje } from '@/lib/lab/v2/mensajes';
 
 /** Marca la señal como revisada y lleva a su lugar. */
 export function useRevisar() {
@@ -27,10 +29,19 @@ export function useSenales() {
 }
 
 const otras = (n: number) => n === 1 ? 'Otra señal' : `Otras ${n} señales`;
+const es = { otras, senalDelDia: 'Señal del día', revisar: 'Revisar', revisado: 'Revisado', senales: 'Señales', sinSenales: 'No hay señales por revisar.', revisadas: 'Revisadas' };
+const en: typeof es = {
+  otras: (n: number) => n === 1 ? 'One more signal' : `${n} more signals`, senalDelDia: 'Signal of the day', revisar: 'Review', revisado: 'Reviewed',
+  senales: 'Signals', sinSenales: 'There are no signals to review.', revisadas: 'Reviewed',
+};
+const COPY: Record<Lang, typeof es> = { es, en };
 
 /** La señal del día: protagonista del Inicio de la jefatura. `ancla` la marca como lugar de la bienvenida. */
-export function SenalDelDia({ rotulo = 'Señal del día', principal = true }: { rotulo?: string; principal?: boolean }) {
+export function SenalDelDia({ rotulo: rotuloDado, principal = true }: { rotulo?: string; principal?: boolean }) {
   const { abrir } = useMaqueta();
+  const lang = useLang();
+  const t = COPY[lang];
+  const rotulo = rotuloDado ?? t.senalDelDia;
   const { senales, revisadas } = useSenales();
   const revisar = useRevisar();
   const [senal] = senales;
@@ -39,18 +50,18 @@ export function SenalDelDia({ rotulo = 'Señal del día', principal = true }: { 
   return <>
     {senal && <section className="m2-senal" aria-label={rotulo} data-ancla={principal ? 'protagonista' : undefined} data-principal={principal || undefined}>
       <p className="m2-senal-rotulo">{rotulo}</p>
-      <p className="m2-senal-frase">{senal.frase}</p>
-      <p className="m2-senal-porque">{senal.porQue}</p>
+      <p className="m2-senal-frase">{mensaje(senal.frase, lang)}</p>
+      <p className="m2-senal-porque">{mensaje(senal.porQue, lang)}</p>
       <div className="m2-senal-acciones">
-        {principal ? <button type="button" className="mobile-action v-accion" onClick={() => revisar(senal)}>Revisar<CaretRight aria-hidden="true" size={18} /></button>
-          : <button type="button" className="m2-texto" onClick={() => revisar(senal)}>Revisar<CaretRight aria-hidden="true" size={16} /></button>}
-        {senales.length > 1 && <button type="button" className="m2-texto" onClick={() => abrir('senales')}>{otras(senales.length - 1)}</button>}
+        {principal ? <button type="button" className="mobile-action v-accion" onClick={() => revisar(senal)}>{t.revisar}<CaretRight aria-hidden="true" size={18} /></button>
+          : <button type="button" className="m2-texto" onClick={() => revisar(senal)}>{t.revisar}<CaretRight aria-hidden="true" size={16} /></button>}
+        {senales.length > 1 && <button type="button" className="m2-texto" onClick={() => abrir('senales')}>{t.otras(senales.length - 1)}</button>}
       </div>
     </section>}
     {huella && <p className="m2-senal-huella">
       {/* eslint-disable-next-line @next/next/no-img-element -- sticker local de la marca, aprobado (arte/index.ts) */}
       <img src={ABEJAS.revisado} alt="" width={40} height={40} decoding="async" />
-      <span><strong>Revisado</strong> {huella.frase}</span>
+      <span><strong>{t.revisado}</strong> {mensaje(huella.frase, lang)}</span>
     </p>}
   </>;
 }
@@ -60,13 +71,15 @@ export function HojaSenales({ onCerrar }: { onCerrar: () => void }) {
   const { aMano } = useMaqueta();
   const { senales, revisadas } = useSenales();
   const revisar = useRevisar();
-  return <Hoja titulo="Señales" animar={aMano} onCerrar={onCerrar}>
+  const lang = useLang();
+  const t = COPY[lang];
+  return <Hoja titulo={t.senales} animar={aMano} onCerrar={onCerrar}>
     {senales.length ? <ul className="v-filas">{senales.map(s => <li key={s.id} className="v-fila">
-      <FilaEstado marca="pendiente" texto={s.frase} nota={s.porQue} alTocar={() => revisar(s)} />
-    </li>)}</ul> : <p className="v-vacio">No hay señales por revisar.</p>}
+      <FilaEstado marca="pendiente" texto={mensaje(s.frase, lang)} nota={mensaje(s.porQue, lang)} alTocar={() => revisar(s)} />
+    </li>)}</ul> : <p className="v-vacio">{t.sinSenales}</p>}
     {revisadas.length > 0 && <section className="m2-seccion" aria-labelledby="m2-senales-revisadas">
-      <h3 id="m2-senales-revisadas">Revisadas</h3>
-      <ul className="m2-lista-simple">{revisadas.map(s => <li key={s.id}>{s.frase}</li>)}</ul>
+      <h3 id="m2-senales-revisadas">{t.revisadas}</h3>
+      <ul className="m2-lista-simple">{revisadas.map(s => <li key={s.id}>{mensaje(s.frase, lang)}</li>)}</ul>
     </section>}
   </Hoja>;
 }
