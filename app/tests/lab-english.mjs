@@ -2,11 +2,11 @@
 // The English walk of Vespi Mining. It opens the app in English, goes through every section of every role, every sheet
 // a section opens, the forms with their errors and the flows that sign, and fails if any visible text, or an
 // aria-label, title, alt or placeholder, still reads as Spanish. Spanish means: a word with an accent, ñ, ¿ or ¡, or a
-// word from a list of frequent Spanish words (with the Spanish-only month abbreviations), outside a closed list of the
-// fictitious names and the four programs. It also repeats in English the 320 px checks for cut words and short labels,
+// word of the app's own Spanish dictionary (with the Spanish-only month names), outside a closed list of the fictitious
+// names and the four programs. It also repeats in English the 320 px checks for cut words and short labels,
 // and adds the language cases: first paint in es-CL, the selector's accessible name and switching mid-visit.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { once } from 'node:events';
 import { readdir, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -14,6 +14,8 @@ import next from 'next';
 import { chromium, devices, webkit } from 'playwright';
 import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream } from 'pdf-lib';
 import { personasV2 } from '../src/lib/lab/v2/datos.ts';
+import { EXACTOS } from '../src/lib/lab/v2/mensajes.ts';
+import { ETIQUETAS } from '../src/lib/lab/v2/etiquetas.ts';
 
 assert.ok(process.argv.includes('--built'), 'Run npm run build and try again with --built.');
 const pantallas = 'src/app/(lab)';
@@ -44,18 +46,46 @@ const PERMITIDAS = [...new Set([
   ...personasV2.flatMap(p => p.nombre.split(/\s+/)),
   'Inicia', 'Puedo', 'Más', 'Avanza', 'Vespi', 'RUT', 'CAEX', 'Stellar',
 ])];
-// Frequent Spanish words that are not English words, plus the Spanish-only month abbreviations (ene, abr, ago, dic)
-// and the full month names. Compared in lower case, without accents (an accent alone already flags a word).
-const FRECUENTES = `de del la las el los que y en con para por una unos unas tu tus su sus es esta este estos estas esto
-  al se lo le les sin pero como cuando desde hasta hoy ayer manana hay muy ya aun aqui alla mas tambien todo todos toda
-  todas nada nadie otro otra otros otras cada entre sobre fecha dias dia mes semana tiene tienes puedes puede ver hace
-  hacer quien quienes cual donde porque pues solo nuevo nueva nuevos nuevas solicitud solicitudes certificado
-  certificados firma firmas firmar firmado firmada equipo equipos grupo grupos programa programas persona personas
-  operador operadora jefatura instructora alumno alumnos alumna vigente vigentes vencida vence pendiente
-  pendientes ninguna ninguno sigue siguiente volver cerrar abrir guardar enviar elige escribe revisa ir inicio perfil
-  validar validado validada anulado anulada revisada correo codigo entrar usar otro ene abr ago dic enero febrero marzo
-  abril mayo junio julio agosto septiembre octubre noviembre diciembre lunes martes miercoles jueves viernes sabado
-  domingo`.split(/\s+/).filter(Boolean);
+// The Spanish words come from the app's own Spanish dictionary, not from a hand-made list: the `es` copy of every screen
+// under (lab) (a `const es = {…}` object, an `es: {…}` entry, or the Spanish side of a `lang === 'es' ? … : …`), the
+// texts of the logic (the keys of EXACTOS) and the seed data (the keys of ETIQUETAS). Property keys and one-word
+// lowercase identifiers (a class name, a state, a field) are code, not text, and are left out.
+function textosEspanoles() {
+  const textos = [...Object.keys(EXACTOS), ...Object.values(ETIQUETAS).flatMap(Object.keys)];
+  const literales = trozo => [...trozo.matchAll(/'((?:[^'\\\n]|\\.)*)'(?!\s*:)|"((?:[^"\\\n]|\\.)*)"(?!\s*:)|`((?:[^`\\]|\\.)*)`/g)]
+    .map(m => (m[1] ?? m[2] ?? m[3]).replace(/\$\{[^}]*\}/g, ' '))
+    .filter(t => !/^[\p{Ll}\d]+(?:[-_./:][\p{Ll}\d]+)*$/u.test(t) && !/[{}<>=;]/.test(t));
+  // The text of a balanced { … } opening at `desde`, skipping braces inside strings.
+  const bloque = (fuente, desde) => {
+    let nivel = 0, i = desde, cadena = null;
+    for (; i < fuente.length; i++) {
+      const c = fuente[i];
+      if (cadena) { if (c === '\\') i++; else if (c === cadena) cadena = null; continue; }
+      if (c === "'" || c === '"' || c === '`') cadena = c;
+      else if (c === '{') nivel++;
+      else if (c === '}' && --nivel === 0) break;
+    }
+    return fuente.slice(desde, i + 1);
+  };
+  const carpeta = new URL('../src/app/(lab)/', import.meta.url);
+  for (const archivo of readdirSync(carpeta, { recursive: true }).map(String).filter(f => /\.tsx?$/.test(f))) {
+    const fuente = readFileSync(new URL(archivo.replaceAll('\\', '/'), carpeta), 'utf8');
+    for (const m of fuente.matchAll(/(?:\bconst es\b[^=\n]*=\s*|\bes\s*:\s*)\{/g)) textos.push(...literales(bloque(fuente, m.index + m[0].length - 1)));
+    for (const m of fuente.matchAll(/lang === '(es|en)' \? ('(?:[^'\\]|\\.)*') : ('(?:[^'\\]|\\.)*')/g)) textos.push(...literales(m[1] === 'es' ? m[2] : m[3]));
+  }
+  return textos;
+}
+const sinTildes = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Words that read the same in English, so they are no evidence of Spanish. Read once (2026-12-15) from the words the
+// Spanish and the English copies share, plus the English words found reading the whole Spanish list (and «ve», of «I’ve»),
+// and closed here: a Spanish word pasted into an English copy is still found.
+const EN_LOS_DOS = new Set(`a active app area areas cv decide decides decimal describe digital docx e final has ideas instructor jpg m mb
+  me no panel pdf personal png radio series visible webp word base control dice ha pie son solo van ve vista`.split(/\s+/));
+// The month names, full and abbreviated, that Spanish writes and English does not (ene, abr, ago, dic, enero…).
+const mesesDe = locale => [...Array(12).keys()].flatMap(m => ['long', 'short'].map(month => sinTildes(new Intl.DateTimeFormat(locale, { month, timeZone: 'UTC' }).format(Date.UTC(2026, m, 15))).replace(/\.$/, '')));
+const MESES_ES = mesesDe('es-CL').filter(mes => !mesesDe('en-US').includes(mes));
+const FRECUENTES = [...new Set([...textosEspanoles().flatMap(t => t.match(/\p{L}+/gu) ?? []).map(sinTildes), ...MESES_ES])].filter(p => !EN_LOS_DOS.has(p));
+assert.ok(FRECUENTES.length > 400 && ['cancelar', 'autorizaciones', 'ene', 'dic'].every(p => FRECUENTES.includes(p)), 'the Spanish dictionary was read');
 
 /** Spanish found on screen, or in the attributes a screen reader reads, inside the given roots (default: the page). */
 async function espanol(pagina, raices = ['body']) {
@@ -66,6 +96,8 @@ async function espanol(pagina, raices = ['body']) {
     const hallazgos = new Set();
     const revisar = (texto, origen) => {
       if (!texto) return;
+      // An email address is data, not language (eliana@faena-ejemplo.cl).
+      texto = texto.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, ' ');
       // A date with the month as a number reads both ways (07-12-2026): it must carry the month in letters.
       for (const fecha of texto.match(/\b\d{1,2}\u2060?[-/]\u2060?\d{1,2}\u2060?[-/]\u2060?\d{2,4}\b/g) ?? []) hallazgos.add(`${origen}: date «${fecha}»`);
       if (/[¿¡]/.test(texto)) hallazgos.add(`${origen}: «${texto.trim().slice(0, 60)}»`);
