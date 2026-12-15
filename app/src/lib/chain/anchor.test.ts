@@ -120,3 +120,107 @@ test('a role without a wallet cannot anchor', async () => {
   const { chain, wallet } = fakes();
   await assert.rejects(anchorReceipt('operador', HASH, { store, chain, wallet }), (e: unknown) => e instanceof AnchorError && e.kind === 'no-wallet');
 });
+
+// ── Corrections after the review (A2b). Cases R1-1 to R1-7 are the reviewer's, adapted to a port that
+// reports the transaction hash when it is sent. ─────────────────────────────────────────────────────────
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const HASH2 = 'cd'.repeat(32);
+
+test('the pending entry carries the transaction hash as soon as it is sent, before any confirmation', async () => {
+  const store = withWallet();
+  const confirm = deferred<string>();
+  const sent = deferred<void>();
+  const chain: AnchorChain = { isAnchored: async () => false, waitForTransaction: async () => confirm.promise };
+  const wallet: WalletPort = {
+    create: async () => { throw new Error('unused'); },
+    isDeployed: async () => true,
+    // The real port reports the hash when the kit sends, then keeps waiting for the kit's own polling.
+    signAnchor: async (_r, _w, _h, onSent) => { onSent?.('tx-early'); sent.resolve(); await sleep(30); return { txHash: 'tx-early' }; },
+  };
+  const p = anchorReceipt('jefatura', HASH, { store, chain, wallet });
+  await sent.promise;
+  assert.equal(loadVisit(store).pending[0]?.hash, 'tx-early');
+  confirm.resolve('SUCCESS');
+  assert.deepEqual(await p, { tx: 'tx-early' });
+});
+
+test('R1-1 a signature that confirms after the 60 s cap is not lost: its transaction stays readable', async () => {
+  const store = withWallet();
+  const anchored = new Set<string>();
+  const chain: AnchorChain = {
+    isAnchored: async (s, h) => anchored.has(`${s}:${h}`),
+    waitForTransaction: async () => { anchored.add(`C-JEFATURA:${HASH}`); return 'SUCCESS'; },
+  };
+  const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async () => { await sleep(80); return { txHash: 'tx-late' }; } };
+  await assert.rejects(anchorReceipt('jefatura', HASH, { store, chain, wallet, timeoutMs: 30 }), (e: unknown) => e instanceof AnchorError && e.kind === 'timeout');
+  await sleep(120);
+  const r = await reconcilePending(store, chain);
+  assert.deepEqual(r.confirmed, [{ role: 'jefatura', receiptHash: HASH, tx: 'tx-late' }]);
+});
+
+test('R1-2 a sent transaction that has not confirmed within 60 s is a timeout, and its entry stays with its hash', async () => {
+  const store = withWallet();
+  const chain: AnchorChain = { isAnchored: async () => false, waitForTransaction: async () => 'TIMEOUT' };
+  // The kit's own polling gave up: the port returns the hash it sent instead of failing.
+  const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async () => ({ txHash: 'tx-sent' }) };
+  let seen: unknown;
+  await anchorReceipt('jefatura', HASH, { store, chain, wallet }).catch(e => { seen = e; });
+  assert.equal((seen as AnchorError).kind, 'timeout');
+  assert.equal((seen as AnchorError).sent, true);
+  assert.deepEqual(loadVisit(store).pending.map((p: { hash?: string }) => p.hash), ['tx-sent']);
+});
+
+test('R1-4 two calls for the same step at once ask the passkey once', async () => {
+  const store = withWallet();
+  let signs = 0;
+  const chain: AnchorChain = { isAnchored: async () => false, waitForTransaction: async () => 'SUCCESS' };
+  const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async () => { signs++; await sleep(20); return { txHash: `tx-${signs}` }; } };
+  const [a, b] = await Promise.all([anchorReceipt('jefatura', HASH, { store, chain, wallet }), anchorReceipt('jefatura', HASH, { store, chain, wallet })]);
+  assert.equal(signs, 1);
+  assert.deepEqual(a, b);
+});
+
+test('R1-5 a transaction that FAILED because the pair was already anchored does not say the step failed', async () => {
+  const store = withWallet();
+  const anchored = new Set<string>();
+  const chain: AnchorChain = { isAnchored: async (s, h) => anchored.has(`${s}:${h}`), waitForTransaction: async () => { anchored.add(`C-JEFATURA:${HASH}`); return 'FAILED'; } };
+  const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async () => ({ txHash: 'tx-second' }) };
+  assert.deepEqual(await anchorReceipt('jefatura', HASH, { store, chain, wallet }), { tx: 'tx-second' });
+});
+
+test('R1-6 reconcilePending does not drop an entry saved while it was reading the chain', async () => {
+  const store = withWallet();
+  saveVisit(store, { ...loadVisit(store), pending: [{ kind: 'anchor', receiptHash: HASH, startedAt: Date.now() }] });
+  let release!: () => void;
+  const gate = new Promise<void>(r => { release = r; });
+  const chain: AnchorChain = { isAnchored: async () => { await gate; return true; }, waitForTransaction: async () => 'SUCCESS' };
+  const p = reconcilePending(store, chain);
+  await sleep(5);
+  const v = loadVisit(store);
+  saveVisit(store, { ...v, pending: [...v.pending, { kind: 'anchor', receiptHash: HASH2, startedAt: Date.now() }] });
+  release();
+  await p;
+  assert.deepEqual(loadVisit(store).pending.map((x: { receiptHash?: string }) => x.receiptHash), [HASH2]);
+});
+
+test('R1-7 the cap does not blame the network while nothing has been sent', async () => {
+  const store = withWallet();
+  const chain: AnchorChain = { isAnchored: async () => false, waitForTransaction: async () => 'SUCCESS' };
+  const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: () => new Promise(() => {}) };
+  let seen: unknown;
+  await anchorReceipt('jefatura', HASH, { store, chain, wallet, timeoutMs: 30 }).catch(e => { seen = e; });
+  assert.equal((seen as AnchorError).kind, 'timeout');
+  assert.equal((seen as AnchorError).sent, false);
+  assert.doesNotMatch((seen as Error).message, /network did not confirm/);
+});
+
+test('a cancelled passkey wrapped by the kit is "cancelled"', async () => {
+  const store = withWallet();
+  const chain: AnchorChain = { isAnchored: async () => false, waitForTransaction: async () => 'SUCCESS' };
+  const notAllowed = Object.assign(new Error('The operation either timed out or was not allowed.'), { name: 'NotAllowedError' });
+  // What the kit returns, wrapped once more by the port: Error -> SmartAccountError -> NotAllowedError.
+  const kitError = Object.assign(new Error(notAllowed.message, { cause: notAllowed }), { name: 'SmartAccountError' });
+  const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async () => { throw new Error('anchor was not submitted', { cause: kitError }); } };
+  await assert.rejects(anchorReceipt('jefatura', HASH, { store, chain, wallet }), (e: unknown) => e instanceof AnchorError && e.kind === 'cancelled');
+  assert.deepEqual(loadVisit(store).pending, []);
+});

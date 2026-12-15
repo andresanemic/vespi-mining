@@ -1,7 +1,8 @@
 // Anchoring a step's receipt: the role's wallet signs anchor(wallet, receiptHash) on receipt_anchor, and the
-// step advances only once the network confirms it. Waiting is bounded to 60 seconds; past that, or on an
-// error, the step reopens and the screen says what happened. A signature in flight is kept in the visit
-// (pending), so a reload reads the chain instead of signing again.
+// step advances only once the network confirms it. The wait is bounded to 60 seconds in total; past that, or
+// on an error, the step reopens and the screen says what happened. A signature in flight is kept in the visit
+// (pending) with its transaction hash as soon as it is sent, so a reload reads the chain instead of signing
+// again, and the signature log can still link the transaction of a step that confirmed late.
 import type { PendingTx, Role, VisitStore } from './visit';
 // @ts-expect-error Node runs these TypeScript files directly.
 import { loadVisit, saveVisit } from './visit.ts';
@@ -19,9 +20,12 @@ export type AnchorChain = {
 export type AnchorErrorKind = 'timeout' | 'failed' | 'cancelled' | 'no-wallet';
 export class AnchorError extends Error {
   readonly kind: AnchorErrorKind;
-  constructor(kind: AnchorErrorKind, message: string, options?: { cause?: unknown }) {
+  /** Whether a transaction was sent: a timeout with sent = true may still land, and reconcilePending reads it. */
+  readonly sent: boolean;
+  constructor(kind: AnchorErrorKind, message: string, options?: { cause?: unknown; sent?: boolean }) {
     super(message, options);
     this.kind = kind;
+    this.sent = options?.sent ?? false;
     this.name = 'AnchorError';
   }
 }
@@ -29,20 +33,44 @@ export class AnchorError extends Error {
 export type AnchorDeps = { store: VisitStore; chain: AnchorChain; wallet: WalletPort; timeoutMs?: number; now?: () => number };
 
 const ROLES: Role[] = ['operador', 'instructor', 'jefatura'];
-const sameEntry = (a: PendingTx, receiptHash: string) => a.kind === 'anchor' && a.receiptHash === receiptHash;
+const isEntry = (p: PendingTx, receiptHash: string) => p.kind === 'anchor' && p.receiptHash === receiptHash;
 function updatePending(store: VisitStore, receiptHash: string, change: (p: PendingTx) => PendingTx | null) {
   const v = loadVisit(store);
-  const pending = v.pending.flatMap(p => (sameEntry(p, receiptHash) ? [change(p)].filter((x): x is PendingTx => x !== null) : [p]));
+  const pending = v.pending.flatMap(p => (isEntry(p, receiptHash) ? [change(p)].filter((x): x is PendingTx => x !== null) : [p]));
   saveVisit(store, { ...v, pending });
 }
+
+/** True when the error, or any error it wraps, is the browser's «the passkey was not used». */
+export function isPasskeyCancelled(e: unknown): boolean {
+  for (let cur = e, depth = 0; cur && depth < 8; cur = (cur as { cause?: unknown }).cause, depth++) {
+    const name = (cur as { name?: string }).name;
+    if (name === 'NotAllowedError' || name === 'AbortError') return true;
+  }
+  return false;
+}
+
+// One anchoring per role and receipt at a time, per visit store: a double tap or a repeated effect waits for
+// the same signature instead of asking the passkey twice.
+const inFlight = new WeakMap<VisitStore, Map<string, Promise<{ tx: string | null }>>>();
 
 /**
  * Has `role`'s wallet anchor `receiptHash` and resolves once the network confirms it: { tx } with the
  * transaction hash, or { tx: null } when this wallet had already anchored it. Rejects with an AnchorError:
- * 'timeout' after 60 s (the pending entry stays for reconcilePending), 'failed', 'cancelled' (the passkey
- * dialog was dismissed) or 'no-wallet' (ensureWallet first).
+ * 'timeout' after 60 s in total (`sent` says whether a transaction left; its pending entry, with its hash,
+ * stays for reconcilePending), 'failed', 'cancelled' (the passkey dialog was dismissed) or 'no-wallet'.
  */
-export async function anchorReceipt(role: Role, receiptHash: string, deps: AnchorDeps): Promise<{ tx: string | null }> {
+export function anchorReceipt(role: Role, receiptHash: string, deps: AnchorDeps): Promise<{ tx: string | null }> {
+  let byStore = inFlight.get(deps.store);
+  if (!byStore) inFlight.set(deps.store, (byStore = new Map()));
+  const key = `${role}:${receiptHash}`;
+  const running = byStore.get(key);
+  if (running) return running;
+  const p = anchorOnce(role, receiptHash, deps).finally(() => byStore!.delete(key));
+  byStore.set(key, p);
+  return p;
+}
+
+async function anchorOnce(role: Role, receiptHash: string, deps: AnchorDeps): Promise<{ tx: string | null }> {
   const { store, chain, wallet } = deps;
   const timeoutMs = deps.timeoutMs ?? ANCHOR_TIMEOUT_MS;
   const now = deps.now ?? Date.now;
@@ -52,35 +80,54 @@ export async function anchorReceipt(role: Role, receiptHash: string, deps: Ancho
 
   const started = now();
   const v = loadVisit(store);
-  saveVisit(store, { ...v, pending: [...v.pending.filter(p => !sameEntry(p, receiptHash)), { kind: 'anchor', receiptHash, startedAt: started }] });
+  saveVisit(store, { ...v, pending: [...v.pending.filter(p => !isEntry(p, receiptHash)), { kind: 'anchor', receiptHash, startedAt: started }] });
+
+  let sentHash: string | undefined;
+  let gaveUp = false;
+  const recordSent = (txHash: string) => {
+    if (sentHash === txHash) return;
+    sentHash = txHash;
+    updatePending(store, receiptHash, p => ({ ...p, hash: txHash }));
+  };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new AnchorError('timeout', 'the network did not confirm the signature within 60 seconds')), timeoutMs);
+  const cap = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      gaveUp = true;
+      reject(sentHash
+        ? new AnchorError('timeout', 'the network did not confirm the signature within 60 seconds', { sent: true })
+        : new AnchorError('timeout', 'no signature was sent within 60 seconds', { sent: false }));
+    }, timeoutMs);
   });
+
+  const flow = (async (): Promise<{ tx: string | null }> => {
+    let txHash: string;
+    try {
+      ({ txHash } = await wallet.signAnchor(role, w, receiptHash, recordSent));
+    } catch (e) {
+      // Nothing was sent: the entry goes, and the step reopens with the real cause.
+      if (!gaveUp && !sentHash) updatePending(store, receiptHash, () => null);
+      if (sentHash) throw new AnchorError('timeout', 'the signature was sent but its confirmation could not be read', { cause: e, sent: true });
+      const cancelled = isPasskeyCancelled(e);
+      throw new AnchorError(cancelled ? 'cancelled' : 'failed', cancelled ? 'the passkey was not used' : 'the signature could not be made or sent', { cause: e });
+    }
+    recordSent(txHash);
+    const status = await chain.waitForTransaction(txHash, Math.max(0, timeoutMs - (now() - started)));
+    if (status === 'SUCCESS' || (status === 'FAILED' && (await chain.isAnchored(w.contractId, receiptHash)))) {
+      // Confirmed. After a timeout the entry stays: reconcilePending reports it, with this hash.
+      if (!gaveUp) updatePending(store, receiptHash, () => null);
+      return { tx: txHash };
+    }
+    if (status === 'FAILED') {
+      if (!gaveUp) updatePending(store, receiptHash, () => null);
+      throw new AnchorError('failed', 'the anchor transaction failed on the network', { sent: true });
+    }
+    throw new AnchorError('timeout', 'the network did not confirm the signature within 60 seconds', { sent: true });
+  })();
+  flow.catch(() => {}); // a flow that ends after the cap has nobody waiting for it
+
   try {
-    return await Promise.race([
-      (async () => {
-        let txHash: string;
-        try {
-          ({ txHash } = await wallet.signAnchor(role, w, receiptHash));
-        } catch (e) {
-          updatePending(store, receiptHash, () => null);
-          const cancelled = (e as { name?: string })?.name === 'NotAllowedError' || (e as { name?: string })?.name === 'AbortError';
-          throw new AnchorError(cancelled ? 'cancelled' : 'failed', cancelled ? 'the passkey was not used' : 'the signature was not sent', { cause: e });
-        }
-        updatePending(store, receiptHash, p => ({ ...p, hash: txHash }));
-        const status = await chain.waitForTransaction(txHash, Math.max(0, timeoutMs - (now() - started)));
-        if (status === 'SUCCESS') {
-          updatePending(store, receiptHash, () => null);
-          return { tx: txHash };
-        }
-        if (status === 'TIMEOUT') throw new AnchorError('timeout', 'the network did not confirm the signature within 60 seconds');
-        updatePending(store, receiptHash, () => null);
-        throw new AnchorError('failed', `the anchor transaction ended ${status}`);
-      })(),
-      timeout,
-    ]);
+    return await Promise.race([flow, cap]);
   } finally {
     clearTimeout(timer);
   }
@@ -93,31 +140,35 @@ export type Reconciled = {
 };
 
 /**
- * On load: each pending anchor is looked up on the chain under the visit's wallets. Anchored: confirmed
- * and removed. Not anchored within 60 s of its start: still waiting. Older: the step reopens and the entry
- * is removed. Nothing is ever signed again here.
+ * On load: each pending anchor is looked up on the chain under the visit's wallets. Anchored: confirmed, with
+ * the transaction hash it was sent with, and removed. Not anchored within 60 s of its start: still waiting.
+ * Older: the step reopens and the entry is removed. Nothing is ever signed again here, and an entry another
+ * step saves meanwhile is kept.
  */
 export async function reconcilePending(store: VisitStore, chain: AnchorChain, now: () => number = Date.now): Promise<Reconciled> {
   const v = loadVisit(store);
   const out: Reconciled = { confirmed: [], waiting: [], reopened: [] };
-  const keep: PendingTx[] = [];
+  const resolved = new Set<string>();
   for (const p of v.pending) {
-    if (p.kind !== 'anchor' || !p.receiptHash) { keep.push(p); continue; }
+    if (p.kind !== 'anchor' || !p.receiptHash) continue;
     let found: Role | null = null;
     for (const role of ROLES) {
       const w = v.wallets[role];
       if (w && (await chain.isAnchored(w.contractId, p.receiptHash))) { found = role; break; }
     }
-    if (found) out.confirmed.push({ role: found, receiptHash: p.receiptHash, tx: p.hash ?? null });
-    else if (now() - p.startedAt < ANCHOR_TIMEOUT_MS) { out.waiting.push(p); keep.push(p); }
-    else out.reopened.push(p);
+    if (found) { out.confirmed.push({ role: found, receiptHash: p.receiptHash, tx: p.hash ?? null }); resolved.add(p.receiptHash); }
+    else if (now() - p.startedAt < ANCHOR_TIMEOUT_MS) out.waiting.push(p);
+    else { out.reopened.push(p); resolved.add(p.receiptHash); }
   }
-  saveVisit(store, { ...loadVisit(store), pending: keep });
+  // Read the visit again: only the entries this pass resolved leave it.
+  const latest = loadVisit(store);
+  saveVisit(store, { ...latest, pending: latest.pending.filter(p => !(p.kind === 'anchor' && p.receiptHash && resolved.has(p.receiptHash))) });
   return out;
 }
 
 /** receipt_anchor.anchored(signer, hash), read with a throwaway source account: no key, no fee. */
 export async function isAnchored(cfg: { rpcUrl: string; networkPassphrase: string; receiptAnchor: string }, signer: string, receiptHash: string): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/i.test(receiptHash)) throw new Error('a receipt hash is 64 hex characters');
   const { Account, Address, Contract, Keypair, TransactionBuilder, nativeToScVal, rpc, scValToNative } = await import('@stellar/stellar-sdk');
   const server = new rpc.Server(cfg.rpcUrl);
   const bytes = Uint8Array.from(receiptHash.match(/../g)!.map(b => parseInt(b, 16)));
