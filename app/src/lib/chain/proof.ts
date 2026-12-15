@@ -102,7 +102,7 @@ export async function readContext(
 ): Promise<bigint> {
   const { Account, Contract, Keypair, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } = await import('@stellar/stellar-sdk');
   const op = 'periodId' in of
-    ? new Contract(cfg.crewGate).call('period_context', xdr.ScVal.scvBytes(Buffer.from(of.periodId, 'hex')))
+    ? new Contract(cfg.crewGate).call('period_context', xdr.ScVal.scvBytes(Uint8Array.from(of.periodId.match(/../g) ?? [], b => parseInt(b, 16)) as never))
     : new Contract(cfg.crewGate).call('gate_context', nativeToScVal(of.gate, { type: 'string' }), nativeToScVal(of.fecha, { type: 'u32' }));
   const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), '0'), { fee: '100', networkPassphrase: cfg.networkPassphrase }).addOperation(op).setTimeout(30).build();
   const sim = await new rpc.Server(cfg.rpcUrl).simulateTransaction(tx);

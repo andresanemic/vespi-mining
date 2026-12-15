@@ -35,6 +35,7 @@ const snarkjsVerify: Groth16Verify = async (vk, signals, proof) => {
   return groth16.verify(vk as never, signals, proof as never);
 };
 
+const hexBytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], b => parseInt(b, 16));
 const decimal = (v: bigint | string | number) => {
   const s = typeof v === 'bigint' ? v.toString() : String(v);
   if (!/^(0|[1-9][0-9]*)$/.test(s) || BigInt(s) >= FIELD) throw new Error('not a field element');
@@ -96,14 +97,14 @@ export async function checkOnChain(
 ): Promise<boolean> {
   const { Account, Address, Contract, Keypair, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } = await import('@stellar/stellar-sdk');
   const p = toSoroban(input.proof);
-  const bytes = (b: Uint8Array) => xdr.ScVal.scvBytes(Buffer.from(b));
+  const bytes = (b: Uint8Array) => xdr.ScVal.scvBytes(b as never);
   const proof = xdr.ScVal.scvMap([
     new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('a'), val: bytes(p.a) }),
     new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('b'), val: bytes(p.b) }),
     new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('c'), val: bytes(p.c) }),
   ]);
   const nullifierHex = BigInt(decimal(input.nullifier)).toString(16).padStart(64, '0');
-  const nullifier = xdr.ScVal.scvBytes(Buffer.from(nullifierHex, 'hex'));
+  const nullifier = xdr.ScVal.scvBytes(hexBytes(nullifierHex) as never);
   const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), '0'), { fee: '100', networkPassphrase: cfg.networkPassphrase })
     .addOperation(new Contract(cfg.crewGate).call('check',
       new Address(input.issuer).toScVal(), nativeToScVal(input.gate, { type: 'string' }),
