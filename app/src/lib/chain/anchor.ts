@@ -17,7 +17,8 @@ export type AnchorChain = {
   waitForTransaction(txHash: string, timeoutMs: number): Promise<string>;
 };
 
-export type AnchorErrorKind = 'timeout' | 'failed' | 'cancelled' | 'no-wallet';
+/** 'network': the confirmation of a sent signature could not be read; its entry stays for reconcilePending. */
+export type AnchorErrorKind = 'timeout' | 'failed' | 'cancelled' | 'no-wallet' | 'network';
 export class AnchorError extends Error {
   readonly kind: AnchorErrorKind;
   /** Whether a transaction was sent: a timeout with sent = true may still land, and reconcilePending reads it. */
@@ -33,6 +34,15 @@ export class AnchorError extends Error {
 export type AnchorDeps = { store: VisitStore; chain: AnchorChain; wallet: WalletPort; timeoutMs?: number; now?: () => number };
 
 const ROLES: Role[] = ['operador', 'instructor', 'jefatura'];
+
+/** chain.waitForTransaction, with a read that fails reported as an AnchorError: the transaction was sent. */
+async function waitSent(chain: AnchorChain, txHash: string, timeoutMs: number): Promise<string> {
+  try {
+    return await chain.waitForTransaction(txHash, timeoutMs);
+  } catch (e) {
+    throw new AnchorError('network', 'the signature was sent but the network could not be read to confirm it', { cause: e, sent: true });
+  }
+}
 const isEntry = (p: PendingTx, receiptHash: string) => p.kind === 'anchor' && p.receiptHash === receiptHash;
 function updatePending(store: VisitStore, receiptHash: string, change: (p: PendingTx) => PendingTx | null) {
   const v = loadVisit(store);
@@ -62,7 +72,8 @@ const inFlight = new WeakMap<VisitStore, Map<string, Promise<{ tx: string | null
  * Has `role`'s wallet anchor `receiptHash` and resolves once the network confirms it: { tx } with the
  * transaction hash, or { tx: null } when this wallet had already anchored it. Rejects with an AnchorError:
  * 'timeout' after 60 s in total (`sent` says whether a transaction left; its pending entry, with its hash,
- * stays for reconcilePending), 'failed', 'cancelled' (the passkey dialog was dismissed) or 'no-wallet'.
+ * stays for reconcilePending), 'network' (sent, and its confirmation could not be read; the entry stays too),
+ * 'failed', 'cancelled' (the passkey dialog was dismissed) or 'no-wallet'.
  */
 export function anchorReceipt(role: Role, receiptHash: string, deps: AnchorDeps): Promise<{ tx: string | null }> {
   let byStore = inFlight.get(deps.store);
@@ -104,7 +115,7 @@ async function anchorOnce(role: Role, receiptHash: string, deps: AnchorDeps): Pr
 
   if (prior && now() - prior.startedAt < timeoutMs) {
     // Still in flight: wait for that transaction instead of asking the passkey again.
-    const status = await chain.waitForTransaction(prior.hash!, Math.max(0, timeoutMs - (now() - prior.startedAt)));
+    const status = await waitSent(chain, prior.hash!, Math.max(0, timeoutMs - (now() - prior.startedAt)));
     return settle(status, prior.hash!, true);
   }
 
@@ -143,7 +154,7 @@ async function anchorOnce(role: Role, receiptHash: string, deps: AnchorDeps): Pr
       throw new AnchorError(cancelled ? 'cancelled' : 'failed', cancelled ? 'the passkey was not used' : 'the signature could not be made or sent', { cause: e });
     }
     recordSent(txHash);
-    const status = await chain.waitForTransaction(txHash, Math.max(0, timeoutMs - (now() - started)));
+    const status = await waitSent(chain, txHash, Math.max(0, timeoutMs - (now() - started)));
     return settle(status, txHash, !gaveUp);
   })();
   flow.catch(() => {}); // a flow that ends after the cap has nobody waiting for it

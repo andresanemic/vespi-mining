@@ -254,3 +254,15 @@ test('A2c-D a new attempt that sends replaces the older entry with its own hash 
   assert.equal(during[0].hash, 'tx-second');
   assert.ok(Date.now() - during[0].startedAt < 5_000);
 });
+
+// ── Third pass (A2d) ────────────────────────────────────────────────────────────────────────────────
+test('A2d-3 a network cut while waiting for a sent signature is an AnchorError of kind network, and the entry stays', async () => {
+  for (const inFlight of [false, true]) {
+    const store = withWallet();
+    if (inFlight) saveVisit(store, { ...loadVisit(store), pending: [{ kind: 'anchor', receiptHash: HASH, hash: 'tx-first', startedAt: Date.now() - 5_000 }] });
+    const chain: AnchorChain = { isAnchored: async () => false, waitForTransaction: async () => { throw new TypeError('Failed to fetch'); } };
+    const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async (_r, _w, _h, onSent) => { onSent?.('tx-first'); return { txHash: 'tx-first' }; } };
+    await assert.rejects(anchorReceipt('jefatura', HASH, { store, chain, wallet }), (e: unknown) => e instanceof AnchorError && e.kind === 'network' && e.sent && (e.cause as Error).name === 'TypeError');
+    assert.deepEqual(loadVisit(store).pending.map(p => p.hash), ['tx-first'], inFlight ? 'found in flight after a reload' : 'sent in this call');
+  }
+});
