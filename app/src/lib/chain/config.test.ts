@@ -14,3 +14,80 @@ test('the chain configuration is testnet only and names the deployed contracts',
   assert.match(c.webauthnVerifierAddress, /^C[A-Z2-7]{55}$/);
   assert.equal(c.confirmTimeoutMs, 60_000);
 });
+
+// ── Where the keys live, and the cap the screens get (A2b) ──────────────────────────────────────────
+import { mock } from 'node:test';
+// @ts-expect-error Node runs these TypeScript files directly.
+import { browserChain } from './config.ts';
+// @ts-expect-error Node runs these TypeScript files directly.
+import { VISIT_KEY } from './visit.ts';
+
+const SEED = /\bS[A-Z2-7]{55}\b/;
+const webStorage = () => {
+  const data = new Map<string, string>();
+  return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, String(v)); }, removeItem: (k: string) => { data.delete(k); } };
+};
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+let n = 0;
+const fakeSeed = () => 'S' + Array.from({ length: 55 }, (_, i) => B32[(i * 7 + ++n) % 32]).join('');
+const fakeDeps = (confirm: Promise<string> = Promise.resolve('SUCCESS')) => ({
+  net: {
+    newKeypair: () => ({ publicKey: `G${'A'.repeat(55 - String(++n).length)}${n}`, secret: fakeSeed() }),
+    accountExists: async () => false,
+    friendbot: async () => {},
+    createAccounts: async () => ({ hash: 'tx-accounts' }),
+  },
+  chain: { isAnchored: async () => false, waitForTransaction: () => confirm },
+  makePort: () => ({
+    create: async () => ({ contractId: 'C-WALLET', credentialId: 'cred', deployed: true }),
+    isDeployed: async () => true,
+    signAnchor: async () => ({ txHash: 'tx-anchor' }),
+  }),
+});
+
+test('the keys of a visit live in sessionStorage only: nothing with the shape of a seed, nor the visit, in localStorage', async () => {
+  const session = webStorage();
+  const local = webStorage();
+  const g = globalThis as Record<string, unknown>;
+  const before = { sessionStorage: g.sessionStorage, localStorage: g.localStorage };
+  g.sessionStorage = session;
+  g.localStorage = local;
+  try {
+    const c = await browserChain(undefined, fakeDeps());
+    await c.ensureFeeAccount();
+    await c.createVisitAccounts();
+    await c.ensureWallet('jefatura');
+    await c.anchorReceipt('jefatura', 'ab'.repeat(32));
+    assert.ok(session.data.has(VISIT_KEY), 'the visit is in sessionStorage');
+    assert.match(session.data.get(VISIT_KEY)!, SEED, 'and its seeds with it');
+    for (const [k, v] of local.data) {
+      assert.notEqual(k, VISIT_KEY, 'the visit is in localStorage');
+      assert.doesNotMatch(v, SEED, `a seed in localStorage under ${k}`);
+    }
+  } finally {
+    g.sessionStorage = before.sessionStorage;
+    g.localStorage = before.localStorage;
+  }
+});
+
+test('the screens get the 60 s cap: an unconfirmed anchor times out at 60 s, not later', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const store = webStorage();
+    const c = await browserChain(store, fakeDeps(new Promise(() => {})));
+    await c.ensureFeeAccount();
+    await c.ensureWallet('jefatura');
+    let outcome: unknown = 'pending';
+    const p = c.anchorReceipt('jefatura', 'ab'.repeat(32)).then(() => 'resolved', (e: { kind?: string }) => e.kind);
+    p.then(v => { outcome = v; });
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    mock.timers.tick(59_999);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    assert.equal(outcome, 'pending', 'gave up before 60 s');
+    mock.timers.tick(1);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    assert.equal(outcome, 'timeout', 'no timeout at 60 s');
+  } finally {
+    mock.timers.reset();
+  }
+});

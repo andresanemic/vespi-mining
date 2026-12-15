@@ -36,11 +36,20 @@ export function chainConfig(): ChainConfig {
   };
 }
 
+/** What browserChain talks to; injected in tests, the real testnet otherwise. */
+export type ChainDeps = {
+  net?: import('./accounts').AccountsNetwork;
+  chain?: import('./anchor').AnchorChain;
+  makePort?: (cfg: ChainConfig, feeSecret: string) => import('./wallet').WalletPort;
+  readAnchored?: (signer: string, hash: string) => Promise<boolean>;
+};
+
 /**
  * The visit's chain operations, bound to this tab's sessionStorage and to testnet. This is what screens
- * call; each function is the module function with the real network injected.
+ * call; each function is the module function with the real network injected. The keys of the visit live
+ * only in sessionStorage.
  */
-export async function browserChain(store: import('./visit').VisitStore = sessionStorage) {
+export async function browserChain(store: import('./visit').VisitStore = sessionStorage, deps: ChainDeps = {}) {
   const cfg = chainConfig();
   // @ts-expect-error Node runs these TypeScript files directly.
   const accounts = await import('./accounts.ts');
@@ -50,20 +59,25 @@ export async function browserChain(store: import('./visit').VisitStore = session
   const anchor = await import('./anchor.ts');
   // @ts-expect-error Node runs these TypeScript files directly.
   const { loadVisit } = await import('./visit.ts');
-  const net = accounts.stellarAccountsNetwork(cfg);
-  const chain = anchor.rpcAnchorChain(cfg);
-  const port = () => {
+  const net = deps.net ?? accounts.stellarAccountsNetwork(cfg);
+  const chain = deps.chain ?? anchor.rpcAnchorChain(cfg);
+  const makePort = deps.makePort ?? wallet.kitWalletPort;
+  let port: { feeSecret: string; port: import('./wallet').WalletPort } | undefined;
+  const walletPort = () => {
     const fee = loadVisit(store).feeAccount;
     if (!fee) throw new Error('the fee account does not exist yet: call ensureFeeAccount first');
-    return wallet.kitWalletPort(cfg, fee.secret);
+    if (!port || port.feeSecret !== fee.secret) port = { feeSecret: fee.secret, port: makePort(cfg, fee.secret) };
+    return port.port;
   };
   return {
     config: cfg,
     ensureFeeAccount: () => accounts.ensureFeeAccount(store, net) as Promise<string>,
     createVisitAccounts: () => accounts.createVisitAccounts(store, net) as Promise<{ principal: string; contractor: string; escrowAdmin: string }>,
-    ensureWallet: (role: import('./visit').Role) => wallet.ensureWallet(role, store, port()) as Promise<{ contractId: string }>,
-    anchorReceipt: (role: import('./visit').Role, hash: string) => anchor.anchorReceipt(role, hash, { store, chain, wallet: port(), timeoutMs: cfg.confirmTimeoutMs }) as Promise<{ tx: string | null }>,
-    isAnchored: (signer: string, hash: string) => anchor.isAnchored(cfg, signer, hash) as Promise<boolean>,
+    ensureWallet: (role: import('./visit').Role) => wallet.ensureWallet(role, store, walletPort()) as Promise<{ contractId: string }>,
+    anchorReceipt: (role: import('./visit').Role, hash: string) => anchor.anchorReceipt(role, hash, { store, chain, wallet: walletPort(), timeoutMs: cfg.confirmTimeoutMs }) as Promise<{ tx: string | null }>,
+    isAnchored: (signer: string, hash: string) => (deps.readAnchored ?? ((s: string, h: string) => anchor.isAnchored(cfg, s, h)))(signer, hash) as Promise<boolean>,
     reconcilePending: () => anchor.reconcilePending(store, chain),
+    /** «Restart the tour»: clears the kit's records of this visit and ends it. */
+    clearVisitStorage: () => wallet.clearVisitStorage(store) as Promise<void>,
   };
 }
