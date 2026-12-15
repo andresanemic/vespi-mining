@@ -46,6 +46,8 @@ export type ChainDeps = {
   /** Other copies of the two contracts on testnet (the audit copy, a test deployment); the network does not change. */
   contracts?: { receiptAnchor: string; crewGate: string };
   readAnchored?: (signer: string, hash: string) => Promise<boolean>;
+  payment?: { api?: import('./escrow').EscrowApi; roles?: { platform: string; resolver: string }; onTransaction?: (operation: string, hash: string) => void };
+  proofArtifacts?: { wasm: string; zkey: string };
 };
 
 /**
@@ -67,10 +69,18 @@ export async function browserChain(store: import('./visit').VisitStore = session
   const registry = await import('./registry.ts');
   // @ts-expect-error Node runs these TypeScript files directly.
   const credential = await import('./credential.ts');
+  // @ts-expect-error Node runs these TypeScript files directly.
+  const escrow = await import('./escrow.ts');
+  // @ts-expect-error Node runs these TypeScript files directly.
+  const { createMonth } = await import('./month.ts');
+  // @ts-expect-error Node runs these TypeScript files directly.
+  const { crewPayments } = await import('./crew.ts');
   const net = deps.net ?? accounts.stellarAccountsNetwork(cfg);
   const chain = deps.chain ?? anchor.rpcAnchorChain(cfg);
   const makePort = deps.makePort ?? wallet.kitWalletPort;
   const registryChain = deps.registry ?? registry.rpcRegistryChain(cfg, chain);
+  const payments = escrow.stellarPayments(cfg, store, deps.payment);
+  const crew = crewPayments(store, payments.crew, deps.proofArtifacts);
   let port: { feeSecret: string; port: import('./wallet').WalletPort & Partial<import('./wallet').CallPort> } | undefined;
   const walletPort = () => {
     const fee = loadVisit(store).feeAccount;
@@ -87,6 +97,14 @@ export async function browserChain(store: import('./visit').VisitStore = session
     config: cfg,
     ensureFeeAccount: () => accounts.ensureFeeAccount(store, net) as Promise<string>,
     createVisitAccounts: () => accounts.createVisitAccounts(store, net) as Promise<{ principal: string; contractor: string; escrowAdmin: string }>,
+    createMonth: (slots: import('./month').Slots, onStep: (step: import('./visit').MonthStep) => void) => createMonth(slots, onStep, {
+      store, accounts: () => accounts.createVisitAccounts(store, net), deploy: payments.deploy, setApprover: payments.setApprover,
+      openPeriod: payments.openPeriod, fund: payments.fund, demoProofs: crew.sendDemoProofs,
+    }),
+    sendProofs: crew.sendProofs,
+    requestApproval: crew.requestApproval,
+    release: payments.release,
+    refreshPayment: payments.refreshPayment,
     ensureWallet: (role: import('./visit').Role) => wallet.ensureWallet(role, store, walletPort()) as Promise<{ contractId: string }>,
     anchorReceipt: (role: import('./visit').Role, hash: string) => anchor.anchorReceipt(role, hash, { store, chain, wallet: walletPort(), timeoutMs: cfg.confirmTimeoutMs }) as Promise<{ tx: string | null }>,
     isAnchored: (signer: string, hash: string) => (deps.readAnchored ?? ((s: string, h: string) => anchor.isAnchored(cfg, s, h)))(signer, hash) as Promise<boolean>,

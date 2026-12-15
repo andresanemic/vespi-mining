@@ -30,8 +30,8 @@ export class FaucetError extends Error {
   }
 }
 
-/** Starting balances in XLM: the principal funds the 100 XLM milestone and pays its fees. */
-export const VISIT_BALANCES = { principal: '110', contractor: '10', escrowAdmin: '10' } as const;
+/** The principal funds the 100 XLM milestone. The admin covers the factory deployment and account reserve. */
+export const VISIT_BALANCES = { principal: '110', contractor: '10', escrowAdmin: '40' } as const;
 export type VisitAccounts = { principal: string; contractor: string; escrowAdmin: string };
 
 /** The network could not be read: the screen says so (not that the faucet failed) and offers to retry. */

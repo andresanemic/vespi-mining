@@ -46,6 +46,17 @@ test('a person on leave with a valid credential generates a proof that counts', 
   assert.ok(r.ms > 0);
 });
 
+test('both demonstration crewmates prove with only their authorized programs accepted', async () => {
+  const { store, root } = issuedVisit();
+  for (const [certificationId, mascara] of [['demo-crew-1', 1], ['demo-crew-2', 2]] as const) {
+    const input = { ...request(root), certificationId, mascara };
+    const result = await generateProof(input, { store, wasm: WASM, zkey: ZKEY });
+    const verdict = await verifyPresentation({ ...result, expected: { root, equipo: input.equipo, mascara,
+      fechaControl: input.fechaControl, contexto: input.contexto } });
+    assert.equal(verdict.status, 'verified');
+  }
+});
+
 test('what the request cannot get is said before snarkjs runs', async () => {
   const { store, root } = issuedVisit();
   let proved = 0;

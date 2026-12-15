@@ -43,10 +43,10 @@ export function requestSecret(store: VisitStore, certificationId: string, random
 /** Whether a certification was requested in this visit: only those create a credential. */
 export const requestedInVisit = (v: Visit, certificationId: string) => !!v.requests?.[certificationId];
 
-/** The two demo crew members of the first issue: CAEX serie E, programs Inicia and Avanza, as the circuit vector's crewmates. */
+/** The first two transport crewmates after the operator, with their authorized CAEX programs. */
 const DEMO_CREW: { certificationId: string; programa: Programa }[] = [
   { certificationId: 'demo-crew-1', programa: 0 },
-  { certificationId: 'demo-crew-2', programa: 3 },
+  { certificationId: 'demo-crew-2', programa: 1 },
 ];
 
 export type IssueInput = { certificationId: string; equipo: Equipo; programa: Programa; desde: number; hasta: number };

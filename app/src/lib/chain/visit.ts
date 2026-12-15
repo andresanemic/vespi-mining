@@ -25,6 +25,11 @@ export type MonthStep = 'accounts' | 'deploy' | 'approver' | 'period' | 'fund' |
 export type Month = {
   step: MonthStep; escrow?: string; periodId?: string; cupos: number; equipo: Equipo; mascara: number;
   handed: string[]; counted: number; approved: boolean; released: boolean;
+  countedBy?: string[];
+  issuer?: string;
+  operatorId?: string;
+  releaseTx?: string;
+  paymentTx?: { operation: string; hash: string; xdr: string; expiresAt: number; escrow?: string };
 };
 export type Visit = {
   feeAccount?: Keypair;
@@ -81,10 +86,14 @@ const pendingTx = (v: unknown): PendingTx => {
 };
 const month = (v: unknown): Month => {
   const o = obj(v);
+  const tx = o.paymentTx === undefined ? undefined : obj(o.paymentTx);
   return withoutUndefined({
     step: oneOf(o.step, STEPS), escrow: optStr(o.escrow), periodId: optStr(o.periodId), cupos: int(o.cupos),
     equipo: int(o.equipo, 1, 4) as Equipo, mascara: int(o.mascara, 0, 15), handed: arr(o.handed).map(str),
     counted: int(o.counted), approved: bool(o.approved), released: bool(o.released),
+    countedBy: o.countedBy === undefined ? undefined : arr(o.countedBy).map(str),
+    issuer: optStr(o.issuer), operatorId: optStr(o.operatorId), releaseTx: optStr(o.releaseTx),
+    paymentTx: tx && withoutUndefined({ operation: str(tx.operation), hash: str(tx.hash), xdr: str(tx.xdr), expiresAt: int(tx.expiresAt), escrow: optStr(tx.escrow) }),
   });
 };
 const visit = (v: unknown): Visit => {
