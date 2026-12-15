@@ -186,7 +186,8 @@ test('R1-5 a transaction that FAILED because the pair was already anchored does 
   const anchored = new Set<string>();
   const chain: AnchorChain = { isAnchored: async (s, h) => anchored.has(`${s}:${h}`), waitForTransaction: async () => { anchored.add(`C-JEFATURA:${HASH}`); return 'FAILED'; } };
   const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async () => ({ txHash: 'tx-second' }) };
-  assert.deepEqual(await anchorReceipt('jefatura', HASH, { store, chain, wallet }), { tx: 'tx-second' });
+  // Another transaction anchored the pair; the one that failed carries no anchor event and is not named.
+  assert.deepEqual(await anchorReceipt('jefatura', HASH, { store, chain, wallet }), { tx: null });
 });
 
 test('R1-6 reconcilePending does not drop an entry saved while it was reading the chain', async () => {
@@ -224,4 +225,32 @@ test('a cancelled passkey wrapped by the kit is "cancelled"', async () => {
   const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async () => { throw new Error('anchor was not submitted', { cause: kitError }); } };
   await assert.rejects(anchorReceipt('jefatura', HASH, { store, chain, wallet }), (e: unknown) => e instanceof AnchorError && e.kind === 'cancelled');
   assert.deepEqual(loadVisit(store).pending, []);
+});
+
+// ── Second pass of corrections (A2c) ────────────────────────────────────────────────────────────────
+test('A2c-D an older signature still unconfirmed keeps its hash when the next attempt is cancelled', async () => {
+  const store = withWallet();
+  // Sent 70 s ago, before a reload, and not on chain yet: past its 60 s, so the step may be signed again.
+  saveVisit(store, { ...loadVisit(store), pending: [{ kind: 'anchor', receiptHash: HASH, hash: 'tx-first', startedAt: Date.now() - 70_000 }] });
+  const anchored = new Set<string>();
+  const chain: AnchorChain = { isAnchored: async (s, h) => anchored.has(`${s}:${h}`), waitForTransaction: async () => 'SUCCESS' };
+  const cancel = Object.assign(new Error('The operation either timed out or was not allowed.'), { name: 'NotAllowedError' });
+  const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async () => { throw new Error('nothing was sent', { cause: cancel }); } };
+  await assert.rejects(anchorReceipt('jefatura', HASH, { store, chain, wallet }), (e: unknown) => e instanceof AnchorError && e.kind === 'cancelled');
+  assert.deepEqual(loadVisit(store).pending.map(p => p.hash), ['tx-first']);
+  anchored.add(`C-JEFATURA:${HASH}`); // the first signature lands after all
+  assert.deepEqual((await reconcilePending(store, chain)).confirmed, [{ role: 'jefatura', receiptHash: HASH, tx: 'tx-first' }]);
+});
+
+test('A2c-D a new attempt that sends replaces the older entry with its own hash and start', async () => {
+  const store = withWallet();
+  saveVisit(store, { ...loadVisit(store), pending: [{ kind: 'anchor', receiptHash: HASH, hash: 'tx-first', startedAt: Date.now() - 70_000 }] });
+  let seen: unknown;
+  const chain: AnchorChain = { isAnchored: async () => false, waitForTransaction: async () => { seen = loadVisit(store).pending; return 'SUCCESS'; } };
+  const wallet: WalletPort = { create: async () => { throw new Error('unused'); }, isDeployed: async () => true, signAnchor: async (_r, _w, _h, onSent) => { onSent?.('tx-second'); return { txHash: 'tx-second' }; } };
+  assert.deepEqual(await anchorReceipt('jefatura', HASH, { store, chain, wallet }), { tx: 'tx-second' });
+  const during = seen as { hash?: string; startedAt: number }[];
+  assert.equal(during.length, 1);
+  assert.equal(during[0].hash, 'tx-second');
+  assert.ok(Date.now() - during[0].startedAt < 5_000);
 });

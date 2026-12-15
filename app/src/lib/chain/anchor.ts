@@ -39,6 +39,11 @@ function updatePending(store: VisitStore, receiptHash: string, change: (p: Pendi
   const pending = v.pending.flatMap(p => (isEntry(p, receiptHash) ? [change(p)].filter((x): x is PendingTx => x !== null) : [p]));
   saveVisit(store, { ...v, pending });
 }
+/** Replaces the receipt's entry with `entry`, or adds it if another pass removed it meanwhile. */
+function putPending(store: VisitStore, entry: PendingTx) {
+  const v = loadVisit(store);
+  saveVisit(store, { ...v, pending: [...v.pending.filter(p => !isEntry(p, entry.receiptHash!)), entry] });
+}
 
 /** True when the error, or any error it wraps, is the browser's «the passkey was not used». */
 export function isPasskeyCancelled(e: unknown): boolean {
@@ -76,18 +81,43 @@ async function anchorOnce(role: Role, receiptHash: string, deps: AnchorDeps): Pr
   const now = deps.now ?? Date.now;
   const w = loadVisit(store).wallets[role];
   if (!w) throw new AnchorError('no-wallet', `${role} has no wallet in this visit`);
-  if (await chain.isAnchored(w.contractId, receiptHash)) return { tx: null };
+  // A signature already sent for this step, possibly before a reload: the visit keeps it with its hash.
+  const prior = loadVisit(store).pending.find(p => isEntry(p, receiptHash) && p.hash);
+  if (await chain.isAnchored(w.contractId, receiptHash)) {
+    // Already on chain (for instance, confirmed after its timeout): name its transaction if the visit has it.
+    if (prior) updatePending(store, receiptHash, () => null);
+    return { tx: prior?.hash ?? null };
+  }
+
+  /** The outcome of a sent transaction; `clear` removes the entry (false once the 60 s cap answered). */
+  async function settle(status: string, txHash: string, clear: boolean): Promise<{ tx: string | null }> {
+    if (status === 'SUCCESS' || status === 'FAILED') {
+      // A FAILED transaction whose pair is anchored: another transaction anchored it, not this one.
+      const anchored = status === 'SUCCESS' || (await chain.isAnchored(w!.contractId, receiptHash));
+      // After a timeout the entry stays: reconcilePending reports it, with its hash.
+      if (clear) updatePending(store, receiptHash, () => null);
+      if (anchored) return { tx: status === 'SUCCESS' ? txHash : null };
+      throw new AnchorError('failed', 'the anchor transaction failed on the network', { sent: true });
+    }
+    throw new AnchorError('timeout', 'the network did not confirm the signature within 60 seconds', { sent: true });
+  }
+
+  if (prior && now() - prior.startedAt < timeoutMs) {
+    // Still in flight: wait for that transaction instead of asking the passkey again.
+    const status = await chain.waitForTransaction(prior.hash!, Math.max(0, timeoutMs - (now() - prior.startedAt)));
+    return settle(status, prior.hash!, true);
+  }
 
   const started = now();
-  const v = loadVisit(store);
-  saveVisit(store, { ...v, pending: [...v.pending.filter(p => !isEntry(p, receiptHash)), { kind: 'anchor', receiptHash, startedAt: started }] });
+  // An older entry with a hash stays until this attempt sends: cancelling it must not erase that hash.
+  if (!prior) putPending(store, { kind: 'anchor', receiptHash, startedAt: started });
 
   let sentHash: string | undefined;
   let gaveUp = false;
   const recordSent = (txHash: string) => {
     if (sentHash === txHash) return;
     sentHash = txHash;
-    updatePending(store, receiptHash, p => ({ ...p, hash: txHash }));
+    putPending(store, { kind: 'anchor', receiptHash, hash: txHash, startedAt: started });
   };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -105,24 +135,16 @@ async function anchorOnce(role: Role, receiptHash: string, deps: AnchorDeps): Pr
     try {
       ({ txHash } = await wallet.signAnchor(role, w, receiptHash, recordSent));
     } catch (e) {
-      // Nothing was sent: the entry goes, and the step reopens with the real cause.
-      if (!gaveUp && !sentHash) updatePending(store, receiptHash, () => null);
+      // Nothing was sent: this attempt's entry goes (an older one with a hash stays), and the step reopens
+      // with the real cause.
+      if (!gaveUp && !sentHash && !prior) updatePending(store, receiptHash, () => null);
       if (sentHash) throw new AnchorError('timeout', 'the signature was sent but its confirmation could not be read', { cause: e, sent: true });
       const cancelled = isPasskeyCancelled(e);
       throw new AnchorError(cancelled ? 'cancelled' : 'failed', cancelled ? 'the passkey was not used' : 'the signature could not be made or sent', { cause: e });
     }
     recordSent(txHash);
     const status = await chain.waitForTransaction(txHash, Math.max(0, timeoutMs - (now() - started)));
-    if (status === 'SUCCESS' || (status === 'FAILED' && (await chain.isAnchored(w.contractId, receiptHash)))) {
-      // Confirmed. After a timeout the entry stays: reconcilePending reports it, with this hash.
-      if (!gaveUp) updatePending(store, receiptHash, () => null);
-      return { tx: txHash };
-    }
-    if (status === 'FAILED') {
-      if (!gaveUp) updatePending(store, receiptHash, () => null);
-      throw new AnchorError('failed', 'the anchor transaction failed on the network', { sent: true });
-    }
-    throw new AnchorError('timeout', 'the network did not confirm the signature within 60 seconds', { sent: true });
+    return settle(status, txHash, !gaveUp);
   })();
   flow.catch(() => {}); // a flow that ends after the cap has nobody waiting for it
 
