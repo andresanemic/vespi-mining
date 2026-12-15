@@ -12,7 +12,7 @@ const T = ingles ? {
   encabezado: 'Evaluation calendar for December', linea: 'Haulage area · Group 3 · CAEX E series',
   nota1: 'Each evaluation has a theory stage and a practical stage. The date is the one of the practical stage.',
   nota2: 'If you cannot attend, tell your instructor in “Your instructor listens”.',
-  columnas: ['Date', 'Program', 'Stage', 'Slot'],
+  columnas: ['Date', 'Program', 'Stage', 'Time'],
   filas: [
     ['9 December', 'Inicia', 'Practical', 'Shift A, 09:00'],
     ['11 December', 'Puedo', 'Practical', 'Shift A, 09:00'],

@@ -15,7 +15,7 @@ import { etiqueta } from '@/lib/lab/v2/etiquetas';
 import { mensaje } from '@/lib/lab/v2/mensajes';
 
 const es = {
-  cargo: 'Cargo', cargoArea: (cargo: string, area: string) => `${cargo} · Área ${area}`, grupo: 'Grupo', grupoN: (n: number) => `Grupo ${n}`,
+  rut: 'RUT', cargo: 'Cargo', cargoArea: (cargo: string, area: string) => `${cargo} · Área ${area}`, grupo: 'Grupo', grupoN: (n: number) => `Grupo ${n}`,
   destacadas: 'Autorizaciones destacadas', verificar: 'Verificar', ningunaPropia: 'Aún no destacas ninguna.', ninguna: 'Sin autorizaciones destacadas.',
   contacto: 'Contacto', domicilio: 'Domicilio', historia: 'Historia personal', cv: 'CV y estudios', documentos: 'Documentos personales', venceEl: ' · vence el ',
   quienSoy: 'Quién soy', datosDe: (nombre: string) => 'Datos de ' + nombre, todos: 'Tú ves todos tus datos.', listo: 'Listo', elegir: 'Elegir quién ve cada campo',
@@ -23,7 +23,7 @@ const es = {
   verHistoria: 'Ver historia, CV y documentos', unPrivado: 'Un campo es privado.', privados: (n: number) => `${n} campos son privados.`,
 };
 const en: typeof es = {
-  cargo: 'Role', cargoArea: (cargo: string, area: string) => `${cargo} · ${area} area`, grupo: 'Group', grupoN: (n: number) => `Group ${n}`,
+  rut: 'RUT (Chilean ID number)', cargo: 'Role', cargoArea: (cargo: string, area: string) => `${cargo} · ${area} area`, grupo: 'Group', grupoN: (n: number) => `Group ${n}`,
   destacadas: 'Featured authorizations', verificar: 'Verify', ningunaPropia: 'You have not featured any yet.', ninguna: 'No featured authorizations.',
   contacto: 'Contact', domicilio: 'Address', historia: 'Personal history', cv: 'CV and studies', documentos: 'Personal documents', venceEl: ' · expires on ',
   quienSoy: 'Who I am', datosDe: (nombre: string) => nombre + '’s details', todos: 'You see all your details.', listo: 'Done', elegir: 'Choose who sees each field',
@@ -62,7 +62,7 @@ export default function FichaPersona({ personaId }: { personaId: string }) {
 
   const campos = [
     // El RUT y el correo no se parten en dos líneas.
-    campo('rut', 'RUT', <span className="m2-sin-corte">{persona.rut}</span>),
+    campo('rut', t.rut, <span className="m2-sin-corte">{persona.rut}</span>),
     campo('cargo', t.cargo, t.cargoArea(etiqueta('cargo', persona.cargo, lang), etiqueta('area', persona.area, lang))),
     campo('grupo', t.grupo, t.grupoN(persona.grupo)),
     persona.rol !== 'operador' ? null : campo('autorizaciones', t.destacadas, destacadas.length ? <ul className="m2-lista-simple">{destacadas.map(r => {

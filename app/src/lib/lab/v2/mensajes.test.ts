@@ -153,3 +153,8 @@ test('an English text is never the Spanish one, and never reads as Spanish', () 
   assert.equal(mensaje('Elige un programa.', 'es'), 'Elige un programa.', 'in Spanish the text comes back as it is');
   assert.equal(mensaje('Un texto que nadie escribió', 'en'), 'Un texto que nadie escribió', 'an unknown text comes back unchanged');
 });
+
+test('the glossary keeps «Slot» for a crew slot: an English text says it only where the Spanish says «Cupo»', () => {
+  const choques = Object.entries(EXACTOS as Record<string, string>).filter(([es, en]) => /\bslots?\b/i.test(en) && !/\bcupos?\b/i.test(es));
+  assert.deepEqual(choques, []);
+});

@@ -13,6 +13,7 @@ import Accesos from '../comun/Accesos';
 import { useMaqueta } from '../useMaqueta';
 import { useLang, type Lang } from '@/lib/i18n';
 import { etiqueta } from '@/lib/lab/v2/etiquetas';
+import { mensaje } from '@/lib/lab/v2/mensajes';
 
 const es = {
   evalua: 'Evalúa a tu instructor', promedio: (n: string) => ` · promedio ${n}`, laVen: '. Tu nota la ven tu instructor y la jefatura.',
@@ -30,7 +31,8 @@ const COPY: Record<Lang, typeof es> = { es, en };
 
 export function EvaluarInstructor() {
   const { estado, personaId, despachar } = useMaqueta();
-  const t = COPY[useLang()];
+  const lang = useLang();
+  const t = COPY[lang];
   const promedio = promedioInstructor(estado.evaluacionesInstructor, 'instructor');
   const propia = estado.evaluacionesInstructor.find(e => e.operadorId === personaId && e.instructorId === 'instructor');
   return <section className="m2-seccion" aria-labelledby="m2-evaluar-instructor">
@@ -39,7 +41,7 @@ export function EvaluarInstructor() {
     <Formulario key={propia?.fecha ?? 'nueva'} cancelar={false} accion={propia ? t.actualizar : t.enviar} campos={[
       { id: 'calificacion', etiqueta: t.calificacion, numero: { min: 1, max: 7, paso: .1 }, obligatorio: true, valor: propia ? String(propia.calificacion) : '',
         validar: valor => { const n = Number(valor.replace(',', '.')); return !valor ? t.completa : n >= 1 && n <= 7 && Number.isInteger(Math.round(n * 100) / 10) ? undefined : t.notaMal; } },
-      { id: 'anotacion', etiqueta: t.anotacion, multilinea: true, obligatorio: true, maximo: 280, valor: propia?.anotacion },
+      { id: 'anotacion', etiqueta: t.anotacion, multilinea: true, obligatorio: true, maximo: 280, valor: propia && mensaje(propia.anotacion, lang) },
     ]} onGuardar={datos => despachar({ tipo: 'evaluarInstructor', calificacion: Math.round(Number(datos.calificacion.replace(',', '.')) * 10) / 10, anotacion: datos.anotacion })} />
   </section>;
 }

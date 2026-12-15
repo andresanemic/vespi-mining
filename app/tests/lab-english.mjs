@@ -1,9 +1,9 @@
 // npm run build && node tests/lab-english.mjs --built [--caso="part|other part"] [--sin-pares]
 // The English walk of Vespi Mining. It opens the app in English, goes through every section of every role, every sheet
 // a section opens, the forms with their errors and the flows that sign, and fails if any visible text, or an
-// aria-label, title, alt or placeholder, still reads as Spanish. Spanish means: a word with an accent, ñ, ¿ or ¡, or a
-// word of the app's own Spanish dictionary (with the Spanish-only month names), outside a closed list of the fictitious
-// names and the four programs. It also repeats in English the 320 px checks for cut words and short labels,
+// aria-label, title, alt or placeholder, or the value already written in a field, still reads as Spanish. Spanish means: a
+// word with an accent, ñ, ¿ or ¡, or a word of the app's own Spanish dictionary (with the Spanish-only month names),
+// outside a closed list of the fictitious names and the four programs. It also repeats in English the 320 px checks for cut words and short labels,
 // and adds the language cases: first paint in es-CL, the selector's accessible name and switching mid-visit.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -119,11 +119,16 @@ async function espanol(pagina, raices = ['body']) {
     const nodos = raices.flatMap(r => [...document.querySelectorAll(r)]);
     for (const raiz of nodos) {
       revisar(raiz.innerText, 'text');
+      // The glossary: RUT is explained the first time it shows.
+      const rut = raiz.innerText.search(/\bRUT\b/);
+      if (rut >= 0 && !raiz.innerText.startsWith('RUT (Chilean ID number)', rut)) hallazgos.add('glossary: the first «RUT» is not «RUT (Chilean ID number)»');
       for (const n of [raiz, ...raiz.querySelectorAll('*')].filter(n => !n.closest('body [lang="es"]'))) {
         for (const atributo of ['aria-label', 'title', 'alt', 'placeholder']) {
           const valor = n.getAttribute(atributo);
           if (valor) revisar(valor, atributo);
         }
+        // What a field already holds when the screen opens is read too (a comment written before, a default).
+        if ((n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && /^(text|search)?$/.test(n.getAttribute('type') ?? ''))) && n.value) revisar(n.value, 'field value');
       }
     }
     enEspanol.forEach((n, i) => { n.style.display = antes[i]; });
@@ -392,6 +397,37 @@ caso('(a) switching language changes the text and keeps the visit', [390, 1440],
   assert.equal(new URL(pagina.url()).searchParams.get('rol'), 'operador', 'the role stays');
 });
 
+caso('(a) a language switch made in another tab also sets <html lang> in this one', [1440], async (pagina, origen) => {
+  await abrir(pagina, origen, 'lang=es&rol=operador');
+  await yaLaConoce(pagina);
+  const otra = await pagina.context().newPage();
+  try {
+    await abrir(otra, origen, '?rol=operador');
+    assert.equal(await otra.evaluate(() => document.documentElement.lang), 'es');
+    await pagina.locator('.m2-top .m2-idioma-texto').click();
+    await pagina.waitForFunction(() => document.documentElement.lang === 'en');
+    await otra.locator('a[data-seccion="inicio"]:visible', { hasText: 'Home' }).first().waitFor();
+    assert.equal(await otra.evaluate(() => document.documentElement.lang), 'en', 'the other tab reads English and says so to a screen reader');
+  } finally { await otra.close(); }
+});
+
+caso('(a) with a saved language and no cookie, no other language is ever painted', [390], async (pagina, origen) => {
+  // A browser in English whose visit chose Spanish before, and whose cookie is gone (cleared, or a year old).
+  await abrir(pagina, origen, 'lang=es');
+  await pagina.context().clearCookies();
+  // Each painted state of the sign-in button is noted, in this document and in any that replaces it.
+  await pagina.addInitScript(() => {
+    new MutationObserver(() => {
+      if (getComputedStyle(document.documentElement).visibility === 'hidden') return;
+      if (/Send code/.test(document.body?.innerText ?? '')) sessionStorage.setItem('__inglesPintado', '1');
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await pagina.goto(origen + '/');
+  await pagina.getByRole('button', { name: 'Enviar código' }).waitFor();
+  assert.equal(await pagina.evaluate(() => sessionStorage.getItem('__inglesPintado')), null, 'the English sign-in was never painted');
+  assert.ok((await pagina.context().cookies()).some(c => c.name === 'vespi-lang' && c.value === 'es'), 'the saved language is in the cookie again');
+}, soloChromium('the first paint is decided by the server and an inline script; the engine does not change either'));
+
 // ── (b) (c) (d) Every section of each role, and every sheet it opens, with its form errors ────────────────────────
 for (const [rol, secciones] of Object.entries(SECCIONES)) {
   caso(`${CAPA[rol]} ${rol}: every section in English`, [390, 1440], async (pagina, origen) => {
@@ -517,6 +553,7 @@ caso('(g) the two material PDFs have an English twin that reads in English, and 
     const texto = await textoDePdf(await respuesta.body());
     assert.ok(texto.includes(titulo), `${archivo} carries its English title`);
     assert.deepEqual(espanolDe(texto, archivo), [], `${archivo} reads in English`);
+    assert.doesNotMatch(texto, /\bslots?\b/i, `${archivo}: the glossary keeps «Slot» for a crew slot («Cupo»)`);
   }
   await abrir(pagina, origen, en('rol=operador&seccion=instruccion&detalle=documento:freno-servicio'));
   await yaLaConoce(pagina);

@@ -282,7 +282,7 @@ export const EXACTOS: Record<string, string> = {
   'Repasar inspección previa': 'Go over the pre-use inspection',
   'Revisar la lista de chequeo con otra persona del grupo.': 'Check the checklist with another person from the group.',
   'Puedo acompañarte al terminar el turno.': 'I can join you at the end of the shift.',
-  'Tengo disponible el próximo bloque de práctica.': 'I have the next practice slot free.',
+  'Tengo disponible el próximo bloque de práctica.': 'I am free for the next practice session.',
   'Repasar la lista de verificación al comienzo del turno.': 'Go over the checklist at the start of the shift.',
   'Registrar los acuerdos después de cada práctica supervisada.': 'Record the agreements after each supervised practice.',
 };

@@ -17,11 +17,16 @@ const EVENT = "vespi-lang-change";
 let fallback: Lang = "en";
 
 function subscribe(callback: () => void) {
+  // A switch made in another tab arrives as a storage event: this tab's <html lang> follows it, as setLang does here.
+  const fromStorage = () => {
+    document.documentElement.lang = snapshot();
+    callback();
+  };
   window.addEventListener(EVENT, callback);
-  window.addEventListener("storage", callback);
+  window.addEventListener("storage", fromStorage);
   return () => {
     window.removeEventListener(EVENT, callback);
-    window.removeEventListener("storage", callback);
+    window.removeEventListener("storage", fromStorage);
   };
 }
 
