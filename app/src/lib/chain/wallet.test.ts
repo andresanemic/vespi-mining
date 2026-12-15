@@ -143,7 +143,64 @@ test("restarting the tour removes the kit's records of this visit's wallets and 
   assert.equal(cleared2, false);
 });
 
-// ── Second pass of corrections (A2c) ──
+// ── Second pass of corrections (A2c) ────────────────────────────────────────────────────────────────
+// @ts-expect-error Node runs these TypeScript files directly.
+import { saveVisit as saveVisitA2c, emptyVisit as emptyVisitA2c } from './visit.ts';
+// @ts-expect-error Node runs these TypeScript files directly.
+import { kitWalletPort } from './wallet.ts';
+
+const portA2c = (over: Partial<WalletPort>): WalletPort => ({
+  create: async () => { throw new Error('unused'); },
+  isDeployed: async () => true,
+  signAnchor: async () => { throw new Error('unused'); },
+  ...over,
+});
+
+test('A2c-A the wallet is in the visit as soon as its passkey exists, while the deployment is still on its way', async () => {
+  const store = memoryStore();
+  let release!: () => void;
+  const kitStillPolling = new Promise<void>(r => { release = r; });
+  const port = portA2c({
+    create: async (_role, onCreated) => {
+      onCreated?.({ contractId: 'C-NEW', credentialId: 'cred-new' });
+      await kitStillPolling; // the deployment left; the kit is still waiting for it
+      return { contractId: 'C-NEW', credentialId: 'cred-new', deployed: true };
+    },
+  });
+  const p = ensureWallet('operador', store, port);
+  await new Promise(r => setTimeout(r, 10));
+  // A reload now finds the wallet, so the next attempt waits for it instead of making a second passkey.
+  assert.deepEqual(loadVisit(store).wallets.operador, { contractId: 'C-NEW', credentialId: 'cred-new' });
+  release();
+  assert.deepEqual(await p, { contractId: 'C-NEW' });
+});
+
+test('A2c-A a deployment the network refused leaves no wallet behind', async () => {
+  const store = memoryStore();
+  const port = portA2c({
+    create: async (_role, onCreated) => {
+      onCreated?.({ contractId: 'C-NEW', credentialId: 'cred-new' });
+      throw new Error('nothing was sent');
+    },
+  });
+  await assert.rejects(ensureWallet('operador', store, port), /nothing was sent/);
+  assert.equal(loadVisit(store).wallets.operador, undefined);
+});
+
+test('A2c-B a saved wallet is kept when the network cannot be read, and the error says so', async () => {
+  const store = memoryStore();
+  saveVisitA2c(store, { ...emptyVisitA2c(), wallets: { jefatura: { contractId: 'C-JEFATURA', credentialId: 'cred-je' } } });
+  const port = portA2c({ isDeployed: async () => { throw new Error('fetch failed'); } });
+  await assert.rejects(ensureWallet('jefatura', store, port, { waitMs: 20, pollMs: 5 }), (e: unknown) => e instanceof WalletDeployError && e.kind === 'network');
+  assert.deepEqual(loadVisit(store).wallets.jefatura, { contractId: 'C-JEFATURA', credentialId: 'cred-je' });
+});
+
+test('A2c-B the real port does not answer «not deployed» when the RPC cannot be reached', async () => {
+  const cfg = { rpcUrl: 'https://127.0.0.1:9', networkPassphrase: 'Test SDF Network ; September 2015', accountWasmHash: '00'.repeat(32), webauthnVerifierAddress: 'C', receiptAnchor: 'C', appName: 'test' };
+  const port = kitWalletPort(cfg, 'unused');
+  await assert.rejects(port.isDeployed('CBIBNYYEU6ROEE26QQ53LNZKHSSGRB52B7P47YTRFCWRCHI63LXS7FEZ'));
+});
+
 test('A2c-C a send the port did not see the RPC accept is not sent, even when the kit names a hash', () => {
   const H = '11'.repeat(32);
   const timedOut = { success: false, hash: H, error: new Error('Transaction confirmation timed out') };

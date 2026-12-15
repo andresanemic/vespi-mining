@@ -14,11 +14,13 @@ export const DEPLOY_WAIT_MS = 60_000;
 /** What signs for a role. The browser uses kitWalletPort(); tests use a simulated port. */
 export type WalletPort = {
   /**
-   * Creates a passkey and deploys its smart wallet. `deployed` is false when the deployment was sent but its
-   * confirmation was not seen yet; it throws only when nothing was sent.
+   * Creates a passkey and deploys its smart wallet. Calls `onCreated` with the wallet's address and passkey id
+   * once the passkey exists and before the deployment is sent. `deployed` is false when the deployment was
+   * sent but its confirmation was not seen yet; it throws when nothing was sent (passkey cancelled, the network
+   * refused the deployment).
    */
-  create(role: Role): Promise<Wallet & { deployed?: boolean }>;
-  /** Whether the wallet contract exists on the network. */
+  create(role: Role, onCreated?: (wallet: Wallet) => void): Promise<Wallet & { deployed?: boolean }>;
+  /** Whether the wallet contract exists on the network: false only when the network says it does not; throws when it cannot be read. */
   isDeployed(contractId: string): Promise<boolean>;
   /**
    * Has the role's passkey sign anchor(wallet, receiptHash) and sends it. Calls `onSent` with the transaction
@@ -30,8 +32,9 @@ export type WalletPort = {
 
 /** A deployment that was sent and not seen on the network within the wait; the next attempt can start over. */
 export class WalletDeployError extends Error {
-  readonly kind: 'timeout' | 'failed';
-  constructor(kind: 'timeout' | 'failed', message: string, options?: { cause?: unknown }) {
+  /** 'network': the network could not be read; the wallet is kept in the visit. */
+  readonly kind: 'timeout' | 'failed' | 'network';
+  constructor(kind: 'timeout' | 'failed' | 'network', message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.kind = kind;
     this.name = 'WalletDeployError';
@@ -42,8 +45,9 @@ const inFlight = new WeakMap<VisitStore, Map<Role, Promise<{ contractId: string 
 
 /**
  * The role's wallet in this visit, created on first use. The wallet is kept in the visit as soon as its
- * deployment is sent, so a retry never makes a second passkey while the first may still land; a deployment
- * that does not appear within 60 s is dropped and the next attempt creates a new one.
+ * passkey exists, before its deployment is sent, so a retry or a reload never makes a second passkey while the
+ * first may still land. A deployment the network says is absent after 60 s is dropped and the next attempt
+ * creates a new one; a wallet is never dropped because the network could not be read.
  */
 export function ensureWallet(role: Role, store: VisitStore, port: WalletPort, opts: { waitMs?: number; pollMs?: number } = {}): Promise<{ contractId: string }> {
   let byStore = inFlight.get(store);
@@ -60,19 +64,37 @@ async function ensureWalletOnce(role: Role, store: VisitStore, port: WalletPort,
   const pollMs = opts.pollMs ?? 2_000;
   const existing = loadVisit(store).wallets[role];
   if (existing) {
-    if (await waitDeployed(port, existing.contractId, waitMs, pollMs)) return { contractId: existing.contractId };
-    forget(store, role);
-    throw new WalletDeployError('timeout', 'the wallet deployment did not appear on the network; try again to create a new one');
+    await waitDeployedOrForget(store, role, port, existing.contractId, waitMs, pollMs);
+    return { contractId: existing.contractId };
   }
-  const created = await port.create(role);
-  // Read the visit again: other steps may have saved while the passkey dialog was open.
-  const visit = loadVisit(store);
-  saveVisit(store, { ...visit, wallets: { ...visit.wallets, [role]: { contractId: created.contractId, credentialId: created.credentialId } } });
-  if (created.deployed === false && !(await waitDeployed(port, created.contractId, waitMs, pollMs))) {
-    forget(store, role);
-    throw new WalletDeployError('timeout', 'the wallet deployment did not appear on the network; try again to create a new one');
+  let saved = false;
+  const save = (w: Wallet) => {
+    // Read the visit again: other steps may have saved while the passkey dialog was open.
+    const visit = loadVisit(store);
+    saveVisit(store, { ...visit, wallets: { ...visit.wallets, [role]: { contractId: w.contractId, credentialId: w.credentialId } } });
+    saved = true;
+  };
+  let created: Wallet & { deployed?: boolean };
+  try {
+    created = await port.create(role, save);
+  } catch (e) {
+    // Nothing was sent: the wallet the passkey was made for will never exist.
+    if (saved) forget(store, role);
+    throw e;
   }
+  save(created);
+  if (created.deployed === false) await waitDeployedOrForget(store, role, port, created.contractId, waitMs, pollMs);
   return { contractId: created.contractId };
+}
+
+async function waitDeployedOrForget(store: VisitStore, role: Role, port: WalletPort, contractId: string, waitMs: number, pollMs: number) {
+  const seen = await waitDeployed(port, contractId, waitMs, pollMs);
+  if (seen === true) return;
+  if (seen === 'unreadable') {
+    throw new WalletDeployError('network', 'the network could not be read to check the wallet; it is kept, try again', { cause: lastReadError.get(port) });
+  }
+  forget(store, role);
+  throw new WalletDeployError('timeout', 'the wallet deployment did not appear on the network; try again to create a new one');
 }
 
 function forget(store: VisitStore, role: Role) {
@@ -82,11 +104,21 @@ function forget(store: VisitStore, role: Role) {
   saveVisit(store, { ...v, wallets });
 }
 
-async function waitDeployed(port: WalletPort, contractId: string, waitMs: number, pollMs: number): Promise<boolean> {
+const lastReadError = new WeakMap<WalletPort, unknown>();
+
+/** true once deployed; false when the network said «absent» at the end of the wait; 'unreadable' when it could not be read then. */
+async function waitDeployed(port: WalletPort, contractId: string, waitMs: number, pollMs: number): Promise<boolean | 'unreadable'> {
   const t0 = Date.now();
   for (;;) {
-    if (await port.isDeployed(contractId)) return true;
-    if (Date.now() - t0 >= waitMs) return false;
+    let answer: boolean | 'unreadable';
+    try {
+      answer = await port.isDeployed(contractId);
+    } catch (e) {
+      lastReadError.set(port, e);
+      answer = 'unreadable';
+    }
+    if (answer === true) return true;
+    if (Date.now() - t0 >= waitMs) return answer;
     await new Promise(ok => setTimeout(ok, pollMs));
   }
 }
@@ -164,24 +196,35 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
     return kits.get(role)!;
   };
   return {
-    async create(role) {
+    async create(role, onCreated) {
       const kit = await kitFor(role);
-      const r = await kit.createWallet(cfg.appName, role, { autoSubmit: true });
-      const res = (r.submitResult ?? { success: false }) as KitResult;
-      if (!res.success) {
-        // Sent but not seen yet: keep the wallet, ensureWallet waits for it. Nothing sent: no wallet.
-        sentHashOf(res);
-        return { contractId: r.contractId, credentialId: r.credentialId, deployed: false };
+      // The passkey first, without sending: its address is known now and goes into the visit before the
+      // deployment leaves, so a reload during the kit's wait finds it.
+      const r = await kit.createWallet(cfg.appName, role, { autoSubmit: false });
+      const wallet = { contractId: r.contractId, credentialId: r.credentialId };
+      onCreated?.(wallet);
+      let accepted: string | null = null;
+      sentHooks.set(role, (h) => { accepted = h; });
+      try {
+        const d = await kit.credentials.deploy(r.credentialId, { autoSubmit: true });
+        const res = (d.submitResult ?? { success: false }) as KitResult;
+        // Sent but not seen yet: ensureWallet waits for it. Refused or not sent: this throws.
+        sentHashOf(res, accepted);
+        return { ...wallet, deployed: res.success };
+      } finally {
+        sentHooks.delete(role);
       }
-      return { contractId: r.contractId, credentialId: r.credentialId, deployed: true };
     },
     async isDeployed(contractId) {
       const { rpc } = await import('@stellar/stellar-sdk');
       try {
         await new rpc.Server(cfg.rpcUrl).getContractWasmByContractId(contractId);
         return true;
-      } catch {
-        return false;
+      } catch (e) {
+        // The SDK rejects with { code: 404 } when the network answers that the contract does not exist;
+        // anything else is a network that could not be read, and says so.
+        if ((e as { code?: number } | null)?.code === 404) return false;
+        throw e;
       }
     },
     async signAnchor(role, wallet, receiptHash, sent) {
