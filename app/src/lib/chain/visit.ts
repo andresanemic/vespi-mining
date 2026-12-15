@@ -16,8 +16,11 @@ export type Programa = 0 | 1 | 2 | 3;
 export type Credential = {
   certificationId: string; secret: string; commitment: string; salt: string; equipo: Equipo; programa: Programa;
   desde: number; hasta: number; receiptHash: string; index: number;
+  /** What this visit saw confirmed on the chain: a stale read never undoes it. */
+  confirmed?: 'issued' | 'revoked';
 };
-export type PendingTx = { kind: 'anchor' | 'issue' | 'revoke' | 'submit' | 'approve' | 'release'; hash?: string; receiptHash?: string; startedAt: number };
+/** startedAt: when the call began; sentAt: when the network accepted its transaction (it can land until about 30 s later). */
+export type PendingTx = { kind: 'anchor' | 'issue' | 'revoke' | 'submit' | 'approve' | 'release'; hash?: string; receiptHash?: string; startedAt: number; sentAt?: number };
 export type MonthStep = 'accounts' | 'deploy' | 'approver' | 'period' | 'fund' | 'demo-proofs' | 'done';
 export type Month = {
   step: MonthStep; escrow?: string; periodId?: string; cupos: number; equipo: Equipo; mascara: number;
@@ -27,6 +30,8 @@ export type Visit = {
   feeAccount?: Keypair;
   wallets: Partial<Record<Role, { contractId: string; credentialId: string }>>;
   accounts?: Record<'principal' | 'contractor' | 'escrowAdmin', Keypair>;
+  /** The secret the operator's device creates when she signs a request, by certificationId; only its commitment leaves the device. */
+  requests?: Record<string, { secret: string; commitment: string }>;
   credentials: Record<string, Credential>; // by certificationId
   demoCrew: Credential[];
   leaves: string[]; // tree leaves in order; a revoked leaf is "0"
@@ -64,11 +69,12 @@ const credential = (v: unknown): Credential => {
     certificationId: str(o.certificationId), secret: str(o.secret), commitment: str(o.commitment), salt: str(o.salt),
     equipo: int(o.equipo, 1, 4) as Equipo, programa: int(o.programa, 0, 3) as Programa,
     desde: int(o.desde), hasta: int(o.hasta), receiptHash: str(o.receiptHash), index: int(o.index),
+    ...(o.confirmed === undefined ? {} : { confirmed: oneOf(o.confirmed, ['issued', 'revoked'] as const) }),
   };
 };
 const pendingTx = (v: unknown): PendingTx => {
   const o = obj(v);
-  return withoutUndefined({ kind: oneOf(o.kind, PENDING), hash: optStr(o.hash), receiptHash: optStr(o.receiptHash), startedAt: int(o.startedAt) });
+  return withoutUndefined({ kind: oneOf(o.kind, PENDING), hash: optStr(o.hash), receiptHash: optStr(o.receiptHash), startedAt: int(o.startedAt), sentAt: o.sentAt === undefined ? undefined : int(o.sentAt) });
 };
 const month = (v: unknown): Month => {
   const o = obj(v);
@@ -91,6 +97,14 @@ const visit = (v: unknown): Visit => {
     if (Object.keys(oa).length !== ACCOUNTS.length) fail();
     accounts = { principal: keypair(oa.principal), contractor: keypair(oa.contractor), escrowAdmin: keypair(oa.escrowAdmin) };
   }
+  let requests: Visit['requests'];
+  if (o.requests !== undefined) {
+    requests = {};
+    for (const [id, r] of Object.entries(obj(o.requests))) {
+      const or = obj(r);
+      requests[id] = { secret: str(or.secret), commitment: str(or.commitment) };
+    }
+  }
   const credentials: Visit['credentials'] = {};
   for (const [id, c] of Object.entries(obj(o.credentials))) {
     const clean = credential(c);
@@ -101,6 +115,7 @@ const visit = (v: unknown): Visit => {
     feeAccount: o.feeAccount === undefined ? undefined : keypair(o.feeAccount),
     wallets,
     accounts,
+    requests,
     credentials,
     demoCrew: arr(o.demoCrew).map(credential),
     leaves: arr(o.leaves).map(str),

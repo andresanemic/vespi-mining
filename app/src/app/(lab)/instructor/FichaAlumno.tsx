@@ -114,7 +114,8 @@ export default function FichaAlumno({ alumnoId, onCerrar }: { alumnoId: string; 
     ]}
     sobre={t.sobre}
     quienVe={t.quienVe}
-    onConfirmar={() => despachar({ tipo: 'certificar', reciboId: recibo.id })} onCerrar={() => setModo('ver')} />;
+    onConfirmar={() => despachar({ tipo: 'certificar', reciboId: recibo.id })} onCerrar={() => setModo('ver')}
+    anclaje={{ rol: 'instructor', paso: 'certify', accion: { tipo: 'certificar', reciboId: recibo.id } }} />;
   const titulo = { ver: persona.nombre, rechazar: t.rechazar, cerrar: t.cerrarSin, correccion: t.registrarCorreccion, certificar: persona.nombre, carta: t.enviarCarta }[modo];
   return <Hoja titulo={titulo} ancho="amplio" className="m2-ficha-alumno" animar={aMano} onCerrar={onCerrar}>
     {modo === 'ver' && <>

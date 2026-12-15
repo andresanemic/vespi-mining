@@ -5,11 +5,17 @@
 // fila de red. Tabla con etiqueta de fila: .
 // El botón pasa a anillo mientras corre la firma y no muestra éxito antes de tiempo (botón de firma con
 // anillo de V1/ReciboTresPasos.tsx, .v-anillo de shell.css).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLang, type Lang } from '@/lib/i18n';
+import type { PasoCadena } from '@/lib/lab/v2/anclajes';
+import type { Rol } from '@/lib/lab/three-step';
 import { ABEJAS } from './arte';
+import AvisoDemo from './comun/AvisoDemo';
+import FirmaPasskey, { sePuedeCerrar } from './comun/FirmaPasskey';
+import type { Fase } from './comun/firmas';
 import Hoja from './Hoja';
-import { useMaqueta } from './useMaqueta';
+import { personaDeRol, useMaqueta, type AccionSinActor } from './useMaqueta';
+import type { Accion } from '@/lib/lab/v2/estado';
 
 export type DatoFirma = { etiqueta: string; valor: ReactNode };
 
@@ -23,7 +29,10 @@ const en: typeof es = {
 };
 const COPY: Record<Lang, typeof es> = { es, en };
 
-export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, quienVe, boton: botonDado, onConfirmar, onCerrar, extra }: {
+/** A step signed with the role's passkey and anchored on Stellar: the action it applies once the network confirms. */
+export type Anclaje = { rol: Rol; paso: PasoCadena; accion: AccionSinActor };
+
+export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, quienVe, boton: botonDado, onConfirmar, onCerrar, extra, anclaje }: {
   titulo?: string;
   frase: string;
   datos: DatoFirma[];
@@ -34,6 +43,8 @@ export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, 
   onConfirmar: () => boolean;
   onCerrar: () => void;
   extra?: ReactNode;
+  /** With it, the button signs with the passkey and the step advances only when the anchor confirms. */
+  anclaje?: Anclaje;
 }) {
   const { setFirmando } = useMaqueta();
   const t = COPY[useLang()];
@@ -47,6 +58,17 @@ export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, 
   const cerrar = useRef(onCerrar);
   useEffect(() => { cerrar.current = onCerrar; }, [onCerrar]);
   useEffect(() => () => { window.clearTimeout(temporizador.current); setFirmando(false); }, [setFirmando]);
+  // The passkey signature: busy while the passkey or the account is being made, closable while the network confirms.
+  const fasePasskey = useRef<Fase>('lista');
+  const alFase = useCallback((nueva: Fase) => {
+    fasePasskey.current = nueva;
+    setFirmando(nueva === 'cuenta' || nueva === 'crear' || nueva === 'desplegar' || nueva === 'firmar');
+  }, [setFirmando]);
+  const alAnclar = useCallback(() => {
+    hecha.current = true;
+    setFase('hecha');
+    temporizador.current = window.setTimeout(() => cerrar.current(), 700);
+  }, []);
 
   function firmar() {
     if (enCurso.current) return;
@@ -65,7 +87,9 @@ export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, 
   }
 
   // Mientras corre la firma, la hoja no se deja cerrar: ni se anima ni se oculta.
-  return <Hoja titulo={titulo} animar puedeCerrar={() => !enCurso.current || hecha.current} onCerrar={onCerrar}>
+  return <Hoja titulo={titulo} animar onCerrar={onCerrar}
+    puedeCerrar={() => anclaje ? sePuedeCerrar(fasePasskey.current) : !enCurso.current || hecha.current}>
+    <AvisoDemo />
     <div className="m2-firma-cabeza">
       {/* eslint-disable-next-line @next/next/no-img-element -- sticker local de la marca, aprobado (arte/index.ts): «antes de firmar» */}
       <img src={ABEJAS.firma} alt="" width={64} height={64} decoding="async" />
@@ -82,6 +106,8 @@ export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, 
     {/* «No puede, sino que será»: se avisa en cada firma. */}
     <p className="m2-aviso-revision">{t.revisado}</p>
     {extra}
+    {anclaje ? <FirmaPasskey rol={anclaje.rol} paso={anclaje.paso} boton={boton} onFase={alFase} onAnclado={alAnclar}
+      accion={{ ...anclaje.accion, actor: { rol: anclaje.rol, personaId: personaDeRol[anclaje.rol] } } as Accion} /> : <>
     <p className="sr-only" role="status">{fase === 'firmando' ? t.firmando : fase === 'hecha' ? t.registrada : ''}</p>
     <div className="m2-acciones">
       <button type="button" className="mobile-action m2-boton-firma" data-revisar-firma disabled={fase !== 'revision'}
@@ -89,6 +115,6 @@ export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, 
         {fase === 'firmando' ? t.firmando : fase === 'hecha' ? t.registrada : boton}
       </button>
       <button type="button" className="mobile-text-action" data-cerrar-hoja disabled={fase === 'firmando'}>{t.cancelar}</button>
-    </div>
+    </div></>}
   </Hoja>;
 }

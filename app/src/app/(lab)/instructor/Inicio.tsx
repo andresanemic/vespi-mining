@@ -15,6 +15,7 @@ import Accesos from '../comun/Accesos';
 import { useMaqueta } from '../useMaqueta';
 import { useLang, type Lang } from '@/lib/i18n';
 import { mensaje } from '@/lib/lab/v2/mensajes';
+import QueSigue, { useQueSigue } from '../comun/QueSigue';
 
 const es = {
   pendientes: (total: number) => `Tienes ${total === 1 ? 'un pendiente' : total + ' pendientes'} con tus alumnos.`,
@@ -43,12 +44,16 @@ export default function Inicio() {
   // «Todo al día»: nada espera al instructor y a nadie de su grupo le falta algo.
   const estaAlDia = lista && alDia(personaId, 'instructor', estado, FECHA_MAQUETA) && !faltan;
   const frase = total ? t.pendientes(total) : faltan ? t.faltan(faltan) : t.alDia;
+  // After a certification this visit signed, the Home says that the supervisor follows.
+  const sigue = useQueSigue('instructor');
   return <>
     <Escena titulo="m2-portada-titulo" abeja={enFranja ? undefined : estaAlDia ? 'pausa' : 'instructora'} corta alDia={estaAlDia}>
       <h1 id="m2-portada-titulo" data-titulo-seccion data-ancla="titulo" tabIndex={-1}>{t.hola}<span className="m2-acento">{primerNombre(personaId)}</span></h1>
+      {sigue ? <><GrupoEnRuta /><div className="m2-camino-paso"><QueSigue dato={sigue} /></div></> : <>
       <p className={'m2-camino-frase' + (estaAlDia ? ' m2-al-dia' : '')}>{frase}</p>
       <GrupoEnRuta />
       <button type="button" className="mobile-action v-accion" onClick={() => ir('documentos', 'publicar')}>{t.publicar}<CaretRight aria-hidden="true" size={18} /></button>
+      </>}
     </Escena>
     <SenalDelDia rotulo={t.teSenalo} principal={false} />
     <section className="v-bloque" aria-labelledby="m2-pendientes" data-ancla="accion">

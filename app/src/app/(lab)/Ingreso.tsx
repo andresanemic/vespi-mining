@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import { useLang, type Lang } from '@/lib/i18n';
 import type { Rol } from '@/lib/lab/three-step';
 import { ABEJAS } from './arte';
+import AvisoDemo from './comun/AvisoDemo';
 import { Escena } from './comun/Camino';
 import { estiloEscena } from './comun/escena';
 import FilaEstado from './FilaEstado';
@@ -74,6 +75,7 @@ export default function Ingreso() {
       <div className="m2-tarjeta">
         {/* Una sola tarjeta sobre la escena: el arte arriba, y dentro el título, un campo y un botón (acuerdo, punto 10). */}
         <Escena titulo="m2-portada-titulo" abeja="saludo" clase="m2-ingreso-tarjeta">
+        <AvisoDemo ingreso />
         <h1 id="m2-portada-titulo" data-titulo-seccion tabIndex={-1}>Vespi <span className="m2-acento">{t.marca}</span></h1>
         <p className="m2-ingreso-frase">{t.frase}</p>
 

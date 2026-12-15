@@ -12,6 +12,9 @@ import { readdir, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import next from 'next';
 import { chromium, devices, webkit } from 'playwright';
+// The chain is simulated in these walks, with each role's passkey already made: a signature is one tap, as
+// these cases were written. The passkey cases and the real wallet live in tests/lab-firmas.mjs.
+import { conCadenaSimulada } from './cadena-simulada.mjs';
 import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream } from 'pdf-lib';
 import { personasV2 } from '../src/lib/lab/v2/datos.ts';
 import { EXACTOS } from '../src/lib/lab/v2/mensajes.ts';
@@ -610,6 +613,7 @@ try {
         viewport: { width: ancho, height: ancho > 900 ? ALTO[ancho] ?? 900 : 844 }, isMobile: ancho <= 900, hasTouch: ancho <= 900,
         colorScheme: 'light', locale: 'en-US', acceptDownloads: true,
       });
+      await conCadenaSimulada(contexto);
       const pagina = await contexto.newPage();
       try {
         await fn(pagina, origen, ancho);
@@ -629,7 +633,8 @@ try {
     if (motor) {
       for (const { nombre, fn } of safari) {
         const contexto = await motor.newContext({ ...devices['iPhone 13 Mini'], colorScheme: 'light', locale: 'en-US', acceptDownloads: true });
-        const pagina = await contexto.newPage();
+        await conCadenaSimulada(contexto);
+      const pagina = await contexto.newPage();
         try { await fn(pagina, origen, 375); console.log('ok   safari · ' + nombre); }
         catch (error) { fallas++; console.log('FALLA safari · ' + nombre + '\n      ' + String(error.message).split('\n').slice(0, 14).join('\n      ')); }
         finally { await contexto.close(); }

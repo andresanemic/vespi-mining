@@ -13,6 +13,12 @@ import { useLang, type Lang } from '@/lib/i18n';
 import { etiqueta } from '@/lib/lab/v2/etiquetas';
 import { enManosDe } from '@/lib/lab/v2/tramite';
 import { useMaqueta } from './useMaqueta';
+import { esSembrado, type PasoCadena } from '@/lib/lab/v2/anclajes';
+import { chainConfig } from '@/lib/chain/config';
+import { ancladaDe, useRegistroFirmas } from './comun/firmas';
+
+const PASOS_CADENA: readonly PasoCadena[] = ['request', 'certify', 'validate'];
+const EXPLORADOR = 'https://stellar.expert/explorer/testnet/';
 
 const es = {
   queNo: 'Qué no acredita este certificado',
@@ -37,6 +43,7 @@ const es = {
   verificar: 'Verificar certificado',
   datos: 'Datos del certificado',
   identificador: 'Identificador', equipo: 'Equipo', instruccion: 'Instrucción',
+  anclado: 'Anclado en Stellar', demo: 'Firma de demostración', contrato: 'Ver el contrato de anclaje',
 };
 const en: typeof es = {
   queNo: 'What this certificate does not attest',
@@ -61,6 +68,7 @@ const en: typeof es = {
   verificar: 'Verify certificate',
   datos: 'Certificate details',
   identificador: 'ID', equipo: 'Equipment', instruccion: 'Training',
+  anclado: 'Anchored on Stellar', demo: 'Demo signature', contrato: 'See the anchor contract',
 };
 const COPY: Record<Lang, typeof es> = { es, en };
 
@@ -85,6 +93,11 @@ function PasoFirma({ recibo, indice, estado, anulado = false, publica = false }:
   const rolCargo = ROL_CARGO[lang];
   const firmaDe = FIRMA_DE[lang];
   const devoluciones = indice === 1 ? historial(recibo).filter(e => e.rol === 'instructor' && e.devuelta) : [];
+  // On Stellar: a step this visit signed links to its own transaction; a step of the seeded history is a demo
+  // signature and links to the anchor contract. A step without an anchor says nothing.
+  const { ancladas } = useRegistroFirmas();
+  const anclada = paso.fecha ? ancladaDe(ancladas, recibo.id, PASOS_CADENA[indice]) : undefined;
+  const contrato = EXPLORADOR + 'contract/' + chainConfig().receiptAnchor;
   function ubicar() {
     const b = boton.current?.getBoundingClientRect();
     const v = ventana.current;
@@ -96,11 +109,14 @@ function PasoFirma({ recibo, indice, estado, anulado = false, publica = false }:
   }
   const mostrar = () => { ubicar(); if (!ventana.current?.matches(':popover-open')) ventana.current?.showPopover(); };
   const ocultar = () => { if (ventana.current?.matches(':popover-open')) ventana.current.hidePopover(); };
+  // The window holds the link to the step's transaction: leaving the step toward the window keeps it open.
+  const salida = useRef(0);
+  const ocultarLuego = () => { window.clearTimeout(salida.current); salida.current = window.setTimeout(ocultar, 300); };
   return <li data-estado={estado} aria-current={estado === 'actual' ? 'step' : undefined}>
     <button ref={boton} type="button" className="m2-paso" popoverTarget={id} aria-describedby={id}
       onClick={ubicar} onFocus={evento => { if (evento.currentTarget.matches(':focus-visible')) mostrar(); }} onBlur={ocultar}
-      onPointerMove={evento => { if (evento.pointerType === 'mouse' && !ventana.current?.matches(':popover-open')) mostrar(); }}
-      onPointerLeave={evento => { if (evento.pointerType === 'mouse') ocultar(); }}>
+      onPointerMove={evento => { if (evento.pointerType === 'mouse') window.clearTimeout(salida.current); if (evento.pointerType === 'mouse' && !ventana.current?.matches(':popover-open')) mostrar(); }}
+      onPointerLeave={evento => { if (evento.pointerType === 'mouse') ocultarLuego(); }}>
       <span className="v-nodo" aria-hidden="true">
         {estado === 'firmado' ? (indice === 2 && !anulado ? <span className="v-cera" /> : <svg viewBox="0 0 20 20"><path d="m5 10.5 3.2 3.2L15 7" /></svg>) : indice + 1}
       </span>
@@ -108,10 +124,14 @@ function PasoFirma({ recibo, indice, estado, anulado = false, publica = false }:
         {/* Un paso firmado ya lo dice su marca: la palabra queda para el lector de pantalla y no se repite a la vista. */}
         {estado === 'firmado' ? <small className="sr-only">{t.firmado}</small> : <small>{estado === 'actual' ? rolCargo[paso.rol] : t.pendiente}</small>}</span>
     </button>
-    <div ref={ventana} id={id} popover="auto" role="tooltip" className="m2-ventana">
+    <div ref={ventana} id={id} popover="auto" role="tooltip" className="m2-ventana"
+      onPointerEnter={() => window.clearTimeout(salida.current)}
+      onPointerLeave={evento => { if (evento.pointerType === 'mouse') ocultarLuego(); }}>
       <strong>{paso.fecha ? firmaDe[paso.rol].hecha : firmaDe[paso.rol].falta}</strong>
       <span>{rolCargo[paso.rol]} · {nombre(paso.personaId)}</span>
       {paso.fecha && <time dateTime={paso.fecha}>{conHora(paso.fecha, lang)}</time>}
+      {anclada ? <a className="m2-anclaje" data-anclaje={anclada.tx ?? ''} href={anclada.tx ? EXPLORADOR + 'tx/' + anclada.tx : contrato} target="_blank" rel="noopener noreferrer">{t.anclado}</a>
+        : esSembrado(paso.fecha) ? <span className="m2-firma-demo">{t.demo} · <a className="m2-anclaje" href={contrato} target="_blank" rel="noopener noreferrer">{t.contrato}</a></span> : null}
       {/* El comentario de una devolución es de trabajo: no sale en la verificación pública. */}
       {devoluciones.map((d, k) => <span key={k} className="m2-devuelta">{publica ? t.devueltaPublica : t.devuelta(d.devuelta!.comentario)}</span>)}
     </div>

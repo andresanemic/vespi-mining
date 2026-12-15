@@ -19,7 +19,8 @@
     "pdf-lib": "1.17.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "smart-account-kit": "0.11.1"
+    "smart-account-kit": "0.11.1",
+    "snarkjs": "0.8.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",

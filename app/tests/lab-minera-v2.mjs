@@ -9,6 +9,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import next from 'next';
 import { chromium, devices, webkit } from 'playwright';
+// The chain is simulated in these walks, with each role's passkey already made: a signature is one tap, as
+// these cases were written. The passkey cases and the real wallet live in tests/lab-firmas.mjs.
+import { conCadenaSimulada } from './cadena-simulada.mjs';
 import sharp from 'sharp';
 
 assert.ok(process.argv.includes('--built'), 'Ejecuta npm run build y vuelve a probar con --built.');
@@ -208,7 +211,7 @@ caso('«Reiniciar recorrido» pide confirmación y borra el recorrido; recargar 
   await pagina.locator('.m2-pildora summary').click();
   await pagina.locator('.m2-pildora').getByRole('button', { name: 'Reiniciar recorrido' }).click();
   const confirmar = pagina.getByRole('dialog', { name: 'Reiniciar recorrido' });
-  await confirmar.getByText('Se borran las firmas y los documentos de este recorrido').waitFor();
+  await confirmar.getByText(/Lo firmado queda en la red de pruebas de Stellar/).waitFor();
   await confirmar.getByRole('button', { name: 'Reiniciar recorrido' }).click();
   await pagina.getByRole('heading', { level: 1, name: /Hola, Eliana/ }).waitFor();
   await pagina.goto(origen + ruta + '?rol=operador&seccion=perfil');
@@ -2347,7 +2350,9 @@ caso('ninguna vista ni hoja de ningún rol dice «hándicap», «maqueta», «en
   }
   const prohibido = /h[áa]ndicap|maqueta|ensayo|simulad[oa]|no es real|prototipo|de mentira|ficticio/i;
   const limpio = async donde => {
-    const texto = await pagina.locator('body').innerText();
+    let texto = await pagina.locator('body').innerText();
+    // The demo notice is the one exception the spec makes to this rule: it says «ficticios» on purpose.
+    for (const aviso of await pagina.locator('[data-aviso-demo]').allInnerTexts()) texto = texto.replace(aviso, '');
     const hallado = texto.match(prohibido);
     assert.equal(hallado, null, hallado && `${donde}: «…${texto.slice(Math.max(0, hallado.index - 40), hallado.index + 50).replace(/\s+/g, ' ')}…»`);
   };
@@ -3309,6 +3314,7 @@ try {
         viewport: { width: ancho, height: ancho > 900 ? ALTO_ESCRITORIO[ancho] ?? 900 : 844 }, isMobile: ancho <= 900, hasTouch: ancho <= 900,
         colorScheme: 'light', locale: 'es-CL', acceptDownloads: true,
       });
+      await conCadenaSimulada(contexto);
       const pagina = await contexto.newPage();
       try {
         await fn(pagina, origen, ancho);
@@ -3331,7 +3337,8 @@ try {
     if (motor) {
       for (const { nombre, fn } of safari) {
         const contexto = await motor.newContext({ ...devices['iPhone 13 Mini'], colorScheme: nombre.startsWith('par: ') ? 'light' : 'dark', locale: 'es-CL', acceptDownloads: true });
-        const pagina = await contexto.newPage();
+        await conCadenaSimulada(contexto);
+      const pagina = await contexto.newPage();
         try { await fn(pagina, origen, 375); console.log('ok   safari · ' + nombre); }
         catch (error) { fallas++; console.log('FALLA safari · ' + nombre + '\n      ' + String(error.message).split('\n').slice(0, 10).join('\n      ')); }
         finally { await contexto.close(); }

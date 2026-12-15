@@ -2,12 +2,13 @@
 
 // Raíz de la maqueta: proveedor de avisos de /app, estado y URL, y la pantalla que corresponde al rol.
 import { Certificate, ClipboardText, FileText, HardHat, House, SealCheck, UserCircle, UsersThree } from '@phosphor-icons/react';
-import { type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import FeedbackProvider from '@/app/app/shell/Feedback';
 import { InitialLangProvider, useLang, type Lang } from '@/lib/i18n';
 import { rolDesdeURL } from '@/lib/lab/v2/estado';
 import type { Rol } from '@/lib/lab/three-step';
 import Beneficios from './comun/Beneficios';
+import { reconciliar } from './comun/firmas';
 import Guia from './comun/Guia';
 import { HojaSenales } from './comun/Senal';
 import Ingreso from './Ingreso';
@@ -77,5 +78,7 @@ function ConAvisos({ inicial }: { inicial: { rol: string | null; seccion: string
 
 function Raiz({ inicial }: { inicial: { rol: string | null; seccion: string; detalle: string | null; verificar: string | null } }) {
   const maqueta = useEstadoMaqueta({ ...inicial, rol: rolDesdeURL(inicial.rol) });
+  // A signature that was waiting for the network when the tab reloaded is read from the chain.
+  useEffect(() => { void reconciliar(); }, []);
   return <ProveedorMaqueta value={maqueta}><Contenido /></ProveedorMaqueta>;
 }

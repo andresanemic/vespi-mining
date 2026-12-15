@@ -8,6 +8,7 @@ import { useFeedback } from '@/app/app/shell/Feedback';
 import { useLang, type Lang } from '@/lib/i18n';
 import { mensaje } from '@/lib/lab/v2/mensajes';
 import { CLAVE_MAQUETA, estadoInicial, reducir, restaurar, rolDesdeURL, serializar, type Accion } from '@/lib/lab/v2/estado';
+import { aplicarFirmada } from '@/lib/lab/v2/anclajes';
 import type { Rol } from '@/lib/lab/three-step';
 import type { EstadoMaqueta } from '@/lib/lab/v2/tipos';
 
@@ -95,6 +96,16 @@ function escribirEstado(nuevo: EstadoMaqueta) {
   oyentesEstado.forEach(oyente => oyente());
 }
 const suscribirEstado = (oyente: () => void) => { oyentesEstado.add(oyente); return () => { oyentesEstado.delete(oyente); }; };
+
+/** The mock's state as stored now, for code outside React (the signatures that confirm in the background). */
+export const estadoActual = (): EstadoMaqueta => leerEstado();
+/** Applies a step whose signature the network confirmed, with the clock it was signed with. Returns the error, if any. */
+export function aplicarPasoFirmado(accion: Accion, reloj: number): string | null {
+  const { estado, error } = aplicarFirmada(leerEstado(), accion, reloj);
+  if (error) return error;
+  escribirEstado(estado);
+  return null;
+}
 
 // ── La dirección y el historial ───────────────────────────────────────────────────────────────────────────────
 // Cerrar una hoja es una sola operación. Cada entrada que

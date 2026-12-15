@@ -79,6 +79,7 @@ export default function SolicitarEvaluacion({ renovar, onCerrar }: { renovar?: s
         const ok = despachar(anterior ? { tipo: 'renovar', reciboId: anterior.id } : { tipo: 'pedir', ...pedido });
         return ok;
       }}
+      anclaje={{ rol: 'operador', paso: 'request', accion: anterior ? { tipo: 'renovar', reciboId: anterior.id } : { tipo: 'pedir', ...pedido } }}
       onCerrar={() => {
         const nuevo = pedidoAbierto(estado, personaId, pedido.programa, pedido.equipo);
         if (nuevo) abrir('certificado:' + nuevo.recibo.id); else onCerrar();

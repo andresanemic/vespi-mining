@@ -135,7 +135,7 @@ async function anchorOnce(role: Role, receiptHash: string, deps: AnchorDeps): Pr
   const recordSent = (txHash: string) => {
     if (sentHash === txHash) return;
     sentHash = txHash;
-    putPending(store, { kind: 'anchor', receiptHash, hash: txHash, startedAt: started });
+    putPending(store, { kind: 'anchor', receiptHash, hash: txHash, startedAt: started, sentAt: now() });
   };
 
   let timer: ReturnType<typeof setTimeout> | undefined;

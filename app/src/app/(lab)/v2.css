@@ -1129,3 +1129,18 @@ html[data-theme="light"] .v-app.m2 { --m2-fondo: var(--m2-fondo-claro, var(--m2-
   .m2-top[data-con-pildora] .v-top-controles > .m2-idioma-texto { display: none; }
   .v-app .m2-top[data-con-pildora] .v-preferencias-panel .m2-idioma-panel { display: grid; }
 }
+
+/* Signatures on Stellar (A2). The demo line is form 7B: a small grey line above the title, with the
+   system colour's square; it is the one exception to the rule against saying a screen is not real. */
+.m2-demo { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--muted); font: 500 .86rem/1.4 var(--body); text-wrap: pretty; }
+.m2-demo::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--system); translate: 0 -1px; }
+.m2-hoja .m2-demo { margin-block-end: 4px; }
+/* Where the signature is: the same register as the sheet's notes; a problem in the error colour, with its way. */
+.m2-firma-fase { margin: 0; color: var(--ink); font-size: .95rem; font-weight: 500; text-wrap: pretty; }
+.m2-firma-problema { margin: 0; color: var(--error); font-size: .95rem; font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
+/* A signature that left and could not be confirmed is not a mistake: it says so in the sheet's ink. */
+.m2-firma-problema[data-problema="red-cortada"] { color: var(--ink); font-weight: 500; }
+.m2-firma-problema a { color: var(--system); }
+/* In the step's window: the link to its transaction, or the demo signature with the contract. */
+.m2-ventana .m2-anclaje { display: inline-flex; align-items: center; min-height: 44px; color: var(--system); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.m2-ventana .m2-firma-demo { color: var(--muted); }

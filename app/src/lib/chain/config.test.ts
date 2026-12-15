@@ -91,3 +91,46 @@ test('the screens get the 60 s cap: an unconfirmed anchor times out at 60 s, not
     mock.timers.reset();
   }
 });
+
+test('the registry runs on the configured crew_gate, and a credential secret stays in sessionStorage too', async () => {
+  const session = webStorage();
+  const local = webStorage();
+  const g = globalThis as Record<string, unknown>;
+  const before = { sessionStorage: g.sessionStorage, localStorage: g.localStorage };
+  g.sessionStorage = session;
+  g.localStorage = local;
+  try {
+    const OTHER_GATE = 'C' + 'Q'.repeat(55);
+    const calls: { contractId: string; method: string }[] = [];
+    const roots = new Map<string, string>();
+    const deps = {
+      ...fakeDeps(),
+      contracts: { receiptAnchor: 'C' + 'R'.repeat(55), crewGate: OTHER_GATE },
+      registry: { isAnchored: async () => roots.size > 0, waitForTransaction: async () => 'SUCCESS', currentRoot: async (i: string) => roots.get(i) ?? null, isRevoked: async () => false },
+      makePort: () => ({
+        create: async () => ({ contractId: 'C-WALLET', credentialId: 'cred', deployed: true }),
+        isDeployed: async () => true,
+        signAnchor: async () => ({ txHash: 'tx-anchor' }),
+        invoke: async (_r: unknown, w: { contractId: string }, call: { contractId: string; method: string; args: { bytes32?: string }[] }, onSent?: (h: string) => void) => {
+          calls.push(call); roots.set(w.contractId, call.args[1].bytes32!); onSent?.('tx-issue'); return { txHash: 'tx-issue' };
+        },
+      }),
+    };
+    const c = await browserChain(undefined, deps as unknown as Parameters<typeof browserChain>[1]);
+    assert.equal(c.config.crewGate, OTHER_GATE);
+    assert.equal(c.config.networkPassphrase, chainConfig().networkPassphrase, 'the network does not change');
+    await c.ensureFeeAccount();
+    await c.ensureWallet('jefatura');
+    c.requestSecret('cert-1');
+    const r = await c.validateCertification({ certificationId: 'cert-1', equipo: 'CAEX serie E', programa: 1 });
+    assert.equal(r.kind, 'issued');
+    assert.deepEqual(calls.map(x => [x.contractId, x.method]), [[OTHER_GATE, 'issue']]);
+    assert.equal(await c.chainStatus('C-WALLET', 0, 'cert-1'), 'valid');
+    const secret = JSON.parse(session.getItem(VISIT_KEY)!).requests['cert-1'].secret as string;
+    assert.ok(secret.length > 20);
+    assert.equal(local.data.size, 0, 'nothing in localStorage');
+  } finally {
+    g.sessionStorage = before.sessionStorage;
+    g.localStorage = before.localStorage;
+  }
+});

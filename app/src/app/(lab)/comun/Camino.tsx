@@ -26,6 +26,7 @@ import { muestraBienvenida, preguntaPrimeraVez } from '@/lib/lab/v2/guia';
 import { ABEJAS, EMBLEMAS } from '../arte';
 import { elegirVistaProgramas, useVistaProgramas, type VistaProgramas } from './vistaProgramas';
 import Ayuda from './Ayuda';
+import QueSigue, { useQueSigue } from './QueSigue';
 import { irADestino } from './destinos';
 import { useMaqueta } from '../useMaqueta';
 import { useLang, type Lang } from '@/lib/i18n';
@@ -233,6 +234,8 @@ export default function CaminoOperador() {
   const { texto, etapas } = lugar(personaId, estado);
   const porTipo = useVistaProgramas() === 'tipo';
   const paso = proximoPaso(personaId, estado);
+  // After a step this visit signed, the next step says which role follows.
+  const sigue = useQueSigue('operador');
   // Su señal no es otra tarjeta: es el porqué del próximo paso (sin perder su protagonista, la ruta).
   const senal = lista ? senalDelDia(personaId, estado, FECHA_MAQUETA) : null;
   const porQue = senal && paso.accion && (senal.destino.detalle === paso.accion.destino || (senal.tipo === 'falta-para-etapa' && paso.accion.destino === 'solicitar')) ? senal.porQue : null;
@@ -259,6 +262,8 @@ export default function CaminoOperador() {
       {celebra && actual && <><span className="m2-logro-sello" aria-hidden="true"><Check size={16} weight="bold" /></span>{t.llegaste(actual.nombre)}</>}
     </p>
     <div className="m2-camino-paso" data-ancla="accion">
+    {/* «All up to date» is its own moment and already says who has the request: there, only the action is added. */}
+    {sigue && !(estaAlDia && enEspera && sigue.tipo === 'sigue') ? <QueSigue dato={sigue} /> : <>
     {estaAlDia ? <>
       <p className="m2-camino-frase m2-al-dia">{t.todoAlDia}</p>
       {fraseAlDia && <p className="m2-nota m2-camino-porque">{fraseAlDia}</p>}
@@ -270,6 +275,8 @@ export default function CaminoOperador() {
       onClick={() => paso.accion!.destino === 'solicitar' ? abrir('solicitar') : irADestino(paso.accion!.destino, ir, abrir)}>
       {m(paso.accion.etiqueta)}<CaretRight aria-hidden="true" size={18} />
     </button>}
+    {sigue && <QueSigue dato={sigue} soloAccion />}
+    </>}
     </div>
   </Escena>;
 }

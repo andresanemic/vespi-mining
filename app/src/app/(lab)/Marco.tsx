@@ -18,6 +18,7 @@ import { estiloEscena } from './comun/escena';
 import Hoja from './Hoja';
 import SelectorIdioma, { IdiomaEnPanel } from './comun/SelectorIdioma';
 import { NOMBRE_ROL, useMaqueta, useReiniciar } from './useMaqueta';
+import { reiniciarVisita } from './comun/firmas';
 
 export type Pestana = { id: string; etiqueta: string; corta?: string; icono: Icon };
 
@@ -28,7 +29,7 @@ const es = {
   firmaEnCurso: 'Hay una firma en curso. Podrás cambiar de rol cuando termine.',
   guia: 'Guía',
   reiniciar: 'Reiniciar recorrido',
-  reiniciarTexto: 'Se borran las firmas y los documentos de este recorrido.',
+  reiniciarTexto: 'Se abre una visita nueva, con cuentas y llaves de acceso nuevas, y este recorrido vuelve a su inicio. Lo firmado queda en la red de pruebas de Stellar, y las llaves de acceso que creaste siguen en este dispositivo.',
   cancelar: 'Cancelar',
   apariencia: 'Ajustes de apariencia',
   marca: 'Vespi Minería',
@@ -41,7 +42,7 @@ const en: typeof es = {
   firmaEnCurso: 'A signature is in progress. You can switch roles when it finishes.',
   guia: 'Guide',
   reiniciar: 'Restart the tour',
-  reiniciarTexto: 'This erases the signatures and documents of this tour.',
+  reiniciarTexto: 'A new visit opens, with new accounts and new passkeys, and this tour goes back to its start. What you signed stays on the Stellar testnet, and the passkeys you created stay on this device.',
   cancelar: 'Cancel',
   apariencia: 'Appearance settings',
   marca: 'Vespi Mining',
@@ -115,7 +116,7 @@ function MenuPildora() {
     {confirmar && <Hoja titulo={t.reiniciar} animar onCerrar={() => setConfirmar(false)}>
       <p>{t.reiniciarTexto}</p>
       <div className="m2-acciones">
-        <button type="button" className="mobile-action" onClick={() => { reiniciar(); setConfirmar(false); ir('inicio'); }}>{t.reiniciar}</button>
+        <button type="button" className="mobile-action" onClick={async () => { await reiniciarVisita(); reiniciar(); setConfirmar(false); ir('inicio'); }}>{t.reiniciar}</button>
         <button type="button" className="m2-texto" data-cerrar-hoja>{t.cancelar}</button>
       </div>
     </Hoja>}
