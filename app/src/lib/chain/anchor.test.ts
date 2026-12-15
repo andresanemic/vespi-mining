@@ -32,6 +32,7 @@ function fakes(opts: { confirm?: Promise<string>; anchored?: boolean; signError?
   };
   const wallet: WalletPort = {
     create: async () => { throw new Error('not used'); },
+    isDeployed: async () => true,
     signAnchor: async (_role, w, hash) => {
       if (opts.signError) throw opts.signError;
       signed.push(`${w.contractId}:${hash}`);
