@@ -94,9 +94,23 @@ async function waitDeployed(port: WalletPort, contractId: string, waitMs: number
 /** What the kit's signAndSubmit and createWallet return, as far as this module reads it. */
 export type KitResult = { success: boolean; hash?: string; error?: unknown };
 
-/** A kit result to the port's contract: a hash means the transaction was sent, whatever the kit's wait said. */
-export function sentHashOf(res: KitResult): string {
-  if (res.hash && /^[0-9a-f]{64}$/i.test(res.hash)) return res.hash;
+// The kit's failures after a transaction was accepted by the network: its own wait ran out, or it failed on chain.
+const AFTER_SEND = /^(Transaction confirmation timed out|Transaction failed on-chain)/;
+
+/**
+ * A kit result to the port's contract: the hash of a transaction the network accepted, whatever the kit's wait
+ * said; throws when nothing was sent. The kit also returns a hash when the RPC refused the transaction (status
+ * ERROR), so the hash alone is not proof. `accepted` is what the port saw the RPC accept (null: nothing); without
+ * it, the kit's own failure message decides.
+ */
+export function sentHashOf(res: KitResult, accepted?: string | null): string {
+  if (accepted !== undefined) {
+    if (accepted) return accepted;
+    throw new Error(res.success ? 'the kit reported success without a transaction the network accepted' : 'nothing was sent', { cause: res.error });
+  }
+  const hash = res.hash && /^[0-9a-f]{64}$/i.test(res.hash) ? res.hash : undefined;
+  const message = res.error instanceof Error ? res.error.message : String(res.error ?? '');
+  if (hash && (res.success || AFTER_SEND.test(message))) return hash;
   throw new Error(res.success ? 'the kit reported success without a transaction hash' : 'nothing was sent', { cause: res.error });
 }
 
@@ -120,8 +134,9 @@ export type KitStorage = {
 export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
   type Kit = import('smart-account-kit').SmartAccountKit;
   const kits = new Map<Role, Promise<Kit>>();
-  // The kit sends through its own RPC client; wrapping its sendTransaction tells us the hash the moment it
-  // leaves, before the kit's own confirmation polling (about 10 s) ends.
+  // The kit sends through its own RPC client; wrapping its sendTransaction tells us the hash the moment the
+  // network accepts it, before the kit's own confirmation polling (about 10 s) ends, and tells a refused send
+  // (status ERROR, which the kit also returns with a hash) from a sent one.
   const sentHooks = new Map<Role, (hash: string) => void>();
   const kitFor = (role: Role) => {
     if (!kits.has(role)) {
@@ -184,10 +199,11 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
         publicKey: kit.deployerPublicKey,
         parseResultXdr: () => null,
       });
-      if (sent) sentHooks.set(role, sent);
+      let accepted: string | null = null;
+      sentHooks.set(role, (h) => { accepted = h; sent?.(h); });
       try {
         const res = (await kit.signAndSubmit(tx)) as KitResult;
-        return { txHash: sentHashOf(res) };
+        return { txHash: sentHashOf(res, accepted) };
       } finally {
         sentHooks.delete(role);
       }

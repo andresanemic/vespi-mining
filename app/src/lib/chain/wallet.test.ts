@@ -142,3 +142,12 @@ test("restarting the tour removes the kit's records of this visit's wallets and 
   await clearVisitStorage(store2, { async delete() {}, async getSession() { return { credentialId: 'cred-other', contractId: 'C-OTHER' }; }, async clearSession() { cleared2 = true; } });
   assert.equal(cleared2, false);
 });
+
+// ── Second pass of corrections (A2c) ──
+test('A2c-C a send the port did not see the RPC accept is not sent, even when the kit names a hash', () => {
+  const H = '11'.repeat(32);
+  const timedOut = { success: false, hash: H, error: new Error('Transaction confirmation timed out') };
+  assert.throws(() => sentHashOf(timedOut, null), /nothing was sent/);
+  assert.equal(sentHashOf(timedOut, H), H);
+  assert.equal(sentHashOf(timedOut), H, 'without the port\'s view, the kit\'s own «timed out» still means sent');
+});
