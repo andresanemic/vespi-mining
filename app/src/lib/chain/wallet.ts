@@ -16,8 +16,8 @@ export type WalletPort = {
   /**
    * Creates a passkey and deploys its smart wallet. Calls `onCreated` with the wallet's address and passkey id
    * once the passkey exists and before the deployment is sent. `deployed` is false when the deployment was
-   * sent but its confirmation was not seen yet; it throws when nothing was sent (passkey cancelled, the network
-   * refused the deployment).
+   * sent but its confirmation was not seen yet. It throws WalletDeployError 'failed' when the network refused
+   * the deployment; any other error after `onCreated` is read as «the deployment may have left».
    */
   create(role: Role, onCreated?: (wallet: Wallet) => void): Promise<Wallet & { deployed?: boolean }>;
   /** Whether the wallet contract exists on the network: false only when the network says it does not; throws when it cannot be read. */
@@ -67,20 +67,27 @@ async function ensureWalletOnce(role: Role, store: VisitStore, port: WalletPort,
     await waitDeployedOrForget(store, role, port, existing.contractId, waitMs, pollMs);
     return { contractId: existing.contractId };
   }
-  let saved = false;
+  let saved: Wallet | undefined;
   const save = (w: Wallet) => {
     // Read the visit again: other steps may have saved while the passkey dialog was open.
     const visit = loadVisit(store);
     saveVisit(store, { ...visit, wallets: { ...visit.wallets, [role]: { contractId: w.contractId, credentialId: w.credentialId } } });
-    saved = true;
+    saved = w;
   };
   let created: Wallet & { deployed?: boolean };
   try {
     created = await port.create(role, save);
   } catch (e) {
-    // Nothing was sent: the wallet the passkey was made for will never exist.
-    if (saved) forget(store, role);
-    throw e;
+    if (!saved) throw e;
+    // The port says the deployment did not leave: the wallet the passkey was made for will never exist.
+    if (e instanceof WalletDeployError && e.kind === 'failed') {
+      forget(store, role);
+      throw e;
+    }
+    // Anything else once the wallet is saved (a lost response, a dropped connection) may have delivered the
+    // deployment: wait for the network to say, as for a deployment sent and not seen yet.
+    await waitDeployedOrForget(store, role, port, saved.contractId, waitMs, pollMs);
+    return { contractId: saved.contractId };
   }
   save(created);
   if (created.deployed === false) await waitDeployedOrForget(store, role, port, created.contractId, waitMs, pollMs);
@@ -239,9 +246,16 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
       await (await kitStorage()).update(r.credentialId, { deploymentTransactionHash: deployHash });
       const wallet = { contractId: r.contractId, credentialId: r.credentialId };
       onCreated?.(wallet);
-      const sent = await (kit.rpc as unknown as { sendTransaction(t: unknown): Promise<{ status: string; hash?: string }> }).sendTransaction(tx);
+      let sent: { status: string; hash?: string };
+      try {
+        sent = await (kit.rpc as unknown as { sendTransaction(t: unknown): Promise<{ status: string; hash?: string }> }).sendTransaction(tx);
+      } catch {
+        // The request may have reached the network and only its answer was lost: not a refusal. ensureWallet
+        // waits up to its 60 s and drops the wallet only if the network says it does not exist.
+        return { ...wallet, deployed: false };
+      }
       if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
-        throw new Error('nothing was sent', { cause: new Error(`the network did not accept the wallet deployment (${sent.status})`) });
+        throw new WalletDeployError('failed', `nothing was sent: the network did not accept the wallet deployment (${sent.status})`);
       }
       // About the kit's own wait (10 reads); past it, ensureWallet keeps waiting up to its 60 s.
       for (let i = 0; i < 10; i++) {

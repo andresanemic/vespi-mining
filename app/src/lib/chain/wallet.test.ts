@@ -180,7 +180,7 @@ test('A2c-A a deployment the network refused leaves no wallet behind', async () 
   const port = portA2c({
     create: async (_role, onCreated) => {
       onCreated?.({ contractId: 'C-NEW', credentialId: 'cred-new' });
-      throw new Error('nothing was sent');
+      throw new WalletDeployError('failed', 'nothing was sent: the network did not accept the wallet deployment (ERROR)');
     },
   });
   await assert.rejects(ensureWallet('operador', store, port), /nothing was sent/);
@@ -207,4 +207,27 @@ test('A2c-C a send the port did not see the RPC accept is not sent, even when th
   assert.throws(() => sentHashOf(timedOut, null), /nothing was sent/);
   assert.equal(sentHashOf(timedOut, H), H);
   assert.equal(sentHashOf(timedOut), H, 'without the port\'s view, the kit\'s own «timed out» still means sent');
+});
+
+// ── Third pass (A2d) ────────────────────────────────────────────────────────────────────────────────
+test('A2d-1 a deployment whose send ended in a lost answer keeps the wallet and waits for the network to say', async () => {
+  const store = memoryStore();
+  let reads = 0;
+  const lost = Object.assign(new Error('Failed to fetch'), { name: 'AxiosError' });
+  const port = portA2c({
+    create: async (_role, onCreated) => { onCreated?.({ contractId: 'C-NEW', credentialId: 'cred-new' }); throw lost; },
+    isDeployed: async () => ++reads >= 3, // the deployment had been delivered; it shows up on the third read
+  });
+  assert.deepEqual(await ensureWallet('operador', store, port, { waitMs: 200, pollMs: 5 }), { contractId: 'C-NEW' });
+  assert.deepEqual(loadVisit(store).wallets.operador, { contractId: 'C-NEW', credentialId: 'cred-new' });
+});
+
+test('A2d-1 the same lost answer, for a deployment the network then says does not exist, drops the wallet after the wait', async () => {
+  const store = memoryStore();
+  const port = portA2c({
+    create: async (_role, onCreated) => { onCreated?.({ contractId: 'C-NEW', credentialId: 'cred-new' }); throw new Error('Failed to fetch'); },
+    isDeployed: async () => false,
+  });
+  await assert.rejects(ensureWallet('operador', store, port, { waitMs: 20, pollMs: 5 }), (e: unknown) => e instanceof WalletDeployError && e.kind === 'timeout');
+  assert.equal(loadVisit(store).wallets.operador, undefined);
 });
