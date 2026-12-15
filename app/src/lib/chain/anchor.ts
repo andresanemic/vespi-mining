@@ -31,7 +31,14 @@ export class AnchorError extends Error {
   }
 }
 
-export type AnchorDeps = { store: VisitStore; chain: AnchorChain; wallet: WalletPort; timeoutMs?: number; now?: () => number };
+export type AnchorDeps = {
+  store: VisitStore; chain: AnchorChain; wallet: WalletPort; timeoutMs?: number; now?: () => number;
+  /**
+   * What signs and sends, when it is not wallet.signAnchor: a call that anchors `receiptHash` under the role's wallet
+   * as part of something else (crew_gate.issue anchors the validation receipt). Same contract as signAnchor.
+   */
+  send?: (onSent: (txHash: string) => void) => Promise<{ txHash: string }>;
+};
 
 const ROLES: Role[] = ['operador', 'instructor', 'jefatura'];
 
@@ -144,7 +151,7 @@ async function anchorOnce(role: Role, receiptHash: string, deps: AnchorDeps): Pr
   const flow = (async (): Promise<{ tx: string | null }> => {
     let txHash: string;
     try {
-      ({ txHash } = await wallet.signAnchor(role, w, receiptHash, recordSent));
+      ({ txHash } = await (deps.send ? deps.send(recordSent) : wallet.signAnchor(role, w, receiptHash, recordSent)));
     } catch (e) {
       // Nothing was sent: this attempt's entry goes (an older one with a hash stays), and the step reopens
       // with the real cause.

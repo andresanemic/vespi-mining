@@ -30,6 +30,18 @@ export type WalletPort = {
   signAnchor(role: Role, wallet: Wallet, receiptHash: string, onSent?: (txHash: string) => void): Promise<{ txHash: string }>;
 };
 
+/** An argument of a contract call, as the port encodes it: a wallet or contract address, 32 bytes as hex, or a u32. */
+export type CallArg = { address: string } | { bytes32: string } | { u32: number };
+export type ContractCall = { contractId: string; method: string; args: CallArg[] };
+
+/**
+ * Has the role's passkey sign any call its wallet authorizes (issue and revoke on crew_gate) and sends it, with the
+ * same contract as signAnchor: `onSent` with the hash once the network accepted it; throws only when nothing was sent.
+ */
+export type CallPort = {
+  invoke(role: Role, wallet: Wallet, call: ContractCall, onSent?: (txHash: string) => void): Promise<{ txHash: string }>;
+};
+
 /** A deployment that was sent and not seen on the network within the wait; the next attempt can start over. */
 export class WalletDeployError extends Error {
   /** 'network': the network could not be read; the wallet is kept in the visit. */
@@ -176,7 +188,7 @@ type KitCredentials = {
 };
 
 /** The real port: one Smart Account Kit per role, paid by the visit's fee account. Browser only. */
-export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
+export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort & CallPort {
   type Kit = import('smart-account-kit').SmartAccountKit;
   const kits = new Map<Role, Promise<Kit>>();
   // The kit sends through its own RPC client; wrapping its sendTransaction tells us the hash the moment the
@@ -232,7 +244,7 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
     }
     return kits.get(role)!;
   };
-  return {
+  const port: WalletPort & CallPort = {
     async create(role, onCreated) {
       const kit = await kitFor(role);
       // The passkey and the signed deployment first, without sending (the kit records the wallet's birth
@@ -279,17 +291,21 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
       await completeRecords(contractId).catch(() => {});
       return true;
     },
-    async signAnchor(role, wallet, receiptHash, sent) {
+    signAnchor(role, wallet, receiptHash, sent) {
+      return port.invoke(role, wallet, { contractId: cfg.receiptAnchor, method: 'anchor', args: [{ address: wallet.contractId }, { bytes32: receiptHash }] }, sent);
+    },
+    async invoke(role, wallet, call, sent) {
       const kit = await kitFor(role);
       if (kit.contractId !== wallet.contractId) {
         await completeRecords(wallet.contractId);
         await kit.connectWallet({ contractId: wallet.contractId, credentialId: wallet.credentialId });
       }
-      const { Address, contract, xdr } = await import('@stellar/stellar-sdk');
+      const { Address, contract, nativeToScVal, xdr } = await import('@stellar/stellar-sdk');
+      const encode = (a: CallArg) => ('address' in a ? new Address(a.address).toScVal() : 'bytes32' in a ? xdr.ScVal.scvBytes(hexBytes(a.bytes32)) : nativeToScVal(a.u32, { type: 'u32' }));
       const tx = await contract.AssembledTransaction.build({
-        contractId: cfg.receiptAnchor,
-        method: 'anchor',
-        args: [new Address(wallet.contractId).toScVal(), xdr.ScVal.scvBytes(hexBytes(receiptHash))],
+        contractId: call.contractId,
+        method: call.method,
+        args: call.args.map(encode),
         rpcUrl: cfg.rpcUrl,
         networkPassphrase: cfg.networkPassphrase,
         publicKey: kit.deployerPublicKey,
@@ -305,6 +321,7 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
       }
     },
   };
+  return port;
 }
 
 /**
@@ -322,6 +339,6 @@ export async function clearVisitStorage(store: VisitStore = sessionStorage, kitS
 }
 
 function hexBytes(hex: string): Uint8Array {
-  if (!/^[0-9a-f]{64}$/i.test(hex)) throw new Error('a receipt hash is 64 hex characters');
+  if (!/^[0-9a-f]{64}$/i.test(hex)) throw new Error('32 bytes are 64 hex characters');
   return Uint8Array.from(hex.match(/../g)!.map(b => parseInt(b, 16)));
 }
