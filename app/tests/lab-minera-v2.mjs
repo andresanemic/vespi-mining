@@ -1044,6 +1044,7 @@ caso('una hoja se cierra aunque el historial tenga entradas de un visor incrusta
   await pagina.evaluate(() => { history.pushState(null, '', location.href); history.pushState(null, '', location.href); });
   await pagina.locator('dialog[open] [data-cerrar-hoja]').first().click();
   await pagina.locator('dialog').waitFor({ state: 'detached', timeout: 4000 });
+  await pagina.waitForFunction(() => !new URLSearchParams(location.search).get('detalle'));
   assert.equal(new URL(pagina.url()).searchParams.get('detalle'), null, 'la dirección ya no muestra la hoja');
   await pagina.getByRole('button', { name: /Publicar documento/ }).click();
   await pagina.getByRole('dialog', { name: 'Publicar documento' }).waitFor();
