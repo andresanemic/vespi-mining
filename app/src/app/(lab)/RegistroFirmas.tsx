@@ -15,7 +15,8 @@ import { enManosDe } from '@/lib/lab/v2/tramite';
 import { useMaqueta } from './useMaqueta';
 import { esSembrado, type PasoCadena } from '@/lib/lab/v2/anclajes';
 import { chainConfig } from '@/lib/chain/config';
-import { ancladaDe, useRegistroFirmas } from './comun/firmas';
+import { ancladaDe, useRegistroFirmas, visitCredential } from './comun/firmas';
+import { verifyLink } from '@/lib/chain/credential';
 
 const PASOS_CADENA: readonly PasoCadena[] = ['request', 'certify', 'validate'];
 const EXPLORADOR = 'https://stellar.expert/explorer/testnet/';
@@ -165,40 +166,44 @@ function frase(recibo: Recibo, lang: Lang) {
   return t.solicito(alumno, recibo.programa, equipo);
 }
 
-export default function RegistroFirmas({ recibo, sellar = false, publica = false, plegado = false, accion, children }: {
+export default function RegistroFirmas({ recibo, sellar = false, publica = false, plegado = false, chainRevoked = false, accion, children }: {
   recibo: Recibo;
   sellar?: boolean;
   /** Bajo la imagen de un certificado validado, el registro va plegado. */
   plegado?: boolean;
   /** En la vista pública de verificación no se enlaza a sí misma. */
   publica?: boolean;
+  chainRevoked?: boolean;
   accion?: ReactNode;
   children?: ReactNode;
 }) {
   const turno = siguienteRol(recibo);
-  const { estado, personaId } = useMaqueta();
+  const { estado, personaId, lista } = useMaqueta();
   const lang = useLang();
   const t = COPY[lang];
   const enManos = enManosDe(recibo, estado);
   const calidad = estado.calidad[recibo.id];
   const anulado = calidad?.estado === 'anulada' ? calidad : null;
+  const revoked = Boolean(anulado) || chainRevoked;
   const devuelto = Boolean(recibo.devoluciones?.length) && turno === 'instructor';
+  const credential = lista && !publica ? visitCredential(recibo.id) : null;
+  const verification = credential ? verifyLink('VM-' + recibo.numero, credential.issuer, credential.index) : '?verificar=' + recibo.id;
   // Mostrar lo que decide: el sello, qué acredita, su estado y una acción; las firmas abajo con detalle a
   // pedido; verificar, datos y «qué no acredita» al pie como acciones de texto.
   const registro = <>
     <div className="v-recibo-aporte">
-      {!turno && (anulado ? <p className="m2-sello" data-anulado><span>{t.anuladoEl}<span className="m2-junto">{anulado.fecha ? dia(anulado.fecha, lang) : ''}</span></span></p> : <Registro sellar={sellar} />)}
+      {!turno && (anulado ? <p className="m2-sello" data-anulado><span>{t.anuladoEl}<span className="m2-junto">{anulado.fecha ? dia(anulado.fecha, lang) : ''}</span></span></p> : !revoked && <Registro sellar={sellar} />)}
       <p className="v-recibo-etiqueta"><span>{t.certificado(recibo.numero)}</span><Ayuda clave="certificado" /></p>
-      <p className="m2-frase">{anulado ? t.yaNoAcredita(nombre(recibo.alumnoId), recibo.programa, etiqueta('equipo', recibo.equipo, lang)) : frase(recibo, lang)}</p>
-      <EstadoCalidad recibo={recibo} />
+      <p className="m2-frase">{revoked ? t.yaNoAcredita(nombre(recibo.alumnoId), recibo.programa, etiqueta('equipo', recibo.equipo, lang)) : frase(recibo, lang)}</p>
+      {(!chainRevoked || anulado) && <EstadoCalidad recibo={recibo} />}
       {turno && <p className="m2-estado-firma" role="status">
         {devuelto ? t.devuelto : enManos ? <>{t.paso(recibo.pasos.findIndex(p => p.rol === turno) + 1)}{!publica && enManos.personaId === personaId
           ? t.esperaTu(turno) : t.esperaA(nombre(enManos.personaId))}{t.desde}<span className="m2-junto">{dia(enManos.desde, lang)}</span>.</> : null}
       </p>}
     </div>
-    <LineaFirmas recibo={recibo} sellar={sellar} anulado={Boolean(anulado)} publica={publica} />
+    <LineaFirmas recibo={recibo} sellar={sellar} anulado={revoked} publica={publica} />
   </>;
-  return <article className="v-recibo-columnas m2-certificado" data-anulado={anulado ? true : undefined} data-plegado={plegado || undefined} aria-label={t.certificadoNombre(recibo.numero)}>
+  return <article className="v-recibo-columnas m2-certificado" data-anulado={revoked || undefined} data-plegado={plegado || undefined} aria-label={t.certificadoNombre(recibo.numero)}>
     {/* Justo después de la tercera firma el registro se abre una vez, para que el sello se imprima a la vista;
         al volver a abrir el certificado está plegado. */}
     {plegado ? <details className="v-recibo-historia m2-registro-plegado" open={sellar || undefined}><summary>{t.registro}</summary>{registro}</details> : registro}
@@ -206,7 +211,7 @@ export default function RegistroFirmas({ recibo, sellar = false, publica = false
     {children}
     <footer className="m2-certificado-pie">
       {/* La verificación pública solo muestra certificados con sus tres firmas: antes de eso el enlace no llevaría a nada. */}
-      {!publica && recibo.pasos[2].fecha && <a className="mobile-text-action" href={'?verificar=' + recibo.id}>{t.verificar}</a>}
+      {!publica && recibo.pasos[2].fecha && <a className="mobile-text-action" href={verification}>{t.verificar}</a>}
       <details className="v-recibo-historia">
         <summary>{t.datos}</summary>
         <dl className="mobile-details">

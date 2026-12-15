@@ -17,6 +17,7 @@ export function simulacion(opciones) {
   const leer = () => JSON.parse(sessionStorage.getItem(CLAVE) ?? 'null') ?? { cuentas: [], desplegadas: [], anclados: [], txs: {} };
   const escribir = (c) => sessionStorage.setItem(CLAVE, JSON.stringify(c));
   const azar = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
+  const issuer = () => 'C' + Array.from(crypto.getRandomValues(new Uint8Array(55)), b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[b % 32]).join('');
   const control = window.__vespiSim = {
     grifo: 'ok', passkey: 'ok', envio: 'ok', red: 'ok', soltar: false, passkeys: true,
     ...JSON.parse(sessionStorage.getItem('__vespi-sim-control') ?? '{}'),
@@ -32,7 +33,7 @@ export function simulacion(opciones) {
     const fee = { publicKey: 'G' + azar(27).toUpperCase(), secret: 'S' + azar(27).toUpperCase() };
     const wallets = {};
     for (const rol of ['operador', 'instructor', 'jefatura']) {
-      wallets[rol] = { contractId: 'C' + azar(27).toUpperCase(), credentialId: 'cred-' + azar(8) };
+      wallets[rol] = { contractId: issuer(), credentialId: 'cred-' + azar(8) };
       c.desplegadas.push(wallets[rol].contractId);
     }
     c.cuentas.push(fee.publicKey);
@@ -46,10 +47,51 @@ export function simulacion(opciones) {
   const anclar = (tx) => {
     const c = leer();
     const t = c.txs[tx];
-    if (t && !c.anclados.includes(t.signer + '|' + t.hash)) c.anclados.push(t.signer + '|' + t.hash);
+    if (t && !t.applied) {
+      if (t.hash && !c.anclados.includes(t.signer + '|' + t.hash)) c.anclados.push(t.signer + '|' + t.hash);
+      if (t.call) {
+        c.roots ??= {};
+        c.revoked ??= {};
+        const args = t.call.args;
+        c.roots[t.signer] = args[t.call.method === 'issue' ? 1 : 2].bytes32;
+        if (t.call.method === 'revoke') c.revoked[t.signer + '|' + args[1].u32] = true;
+      }
+      t.applied = true;
+    }
     escribir(c);
   };
 
+  const chain = {
+    isAnchored: async (signer, hash) => {
+      if (control.registryRead === 'offline') throw new TypeError('Failed to fetch');
+      return leer().anclados.includes(signer + '|' + hash);
+    },
+    async waitForTransaction(tx, ms) {
+      const t0 = Date.now();
+      for (;;) {
+        const red = control.red;
+        if (red === 'corte') throw new TypeError('Failed to fetch');
+        if (red === 'error') return 'FAILED';
+        if (red === 'ok' || (red === 'lenta' && control.soltar)) { anclar(tx); return 'SUCCESS'; }
+        if (Date.now() - t0 > ms) return 'TIMEOUT';
+        await esperar(100);
+      }
+    },
+  };
+  function send(wallet, hash, call, onSent) {
+    const tx = azar(32);
+    const c = leer();
+    c.txs[tx] = { signer: wallet.contractId, hash, call };
+    escribir(c);
+    onSent?.(tx);
+    return { txHash: tx };
+  }
+  async function sign() {
+    contar('firmar');
+    await esperar(control.demoraPasskey ?? 150);
+    if (control.passkey === 'cancela') throw new Error('nothing was sent', { cause: cancelada() });
+    if (control.envio === 'rechaza') throw new Error('nothing was sent', { cause: new Error('SubmissionError: AAAAAAAAAGT////7AAAAAA==') });
+  }
   window.__vespiCadenaPrueba = {
     net: {
       newKeypair: () => ({ publicKey: 'G' + azar(27).toUpperCase(), secret: 'S' + azar(27).toUpperCase() }),
@@ -66,7 +108,7 @@ export function simulacion(opciones) {
         contar('crear');
         await esperar(control.demoraPasskey ?? 150);
         if (control.passkey === 'cancela') throw new Error('nothing was sent', { cause: cancelada() });
-        const w = { contractId: 'C' + azar(27).toUpperCase(), credentialId: 'cred-' + azar(8) };
+        const w = { contractId: issuer(), credentialId: 'cred-' + azar(8) };
         onCreated?.(w);
         await esperar(control.demoraDespliegue ?? 150);
         const c = leer(); c.desplegadas.push(w.contractId); escribir(c);
@@ -74,29 +116,24 @@ export function simulacion(opciones) {
       },
       isDeployed: async (id) => leer().desplegadas.includes(id),
       async signAnchor(_rol, wallet, hash, onSent) {
-        contar('firmar');
-        await esperar(control.demoraPasskey ?? 150);
-        if (control.passkey === 'cancela') throw new Error('nothing was sent', { cause: cancelada() });
-        if (control.envio === 'rechaza') throw new Error('nothing was sent', { cause: new Error('SubmissionError: AAAAAAAAAGT////7AAAAAA==') });
-        const tx = azar(32);
-        const c = leer(); c.txs[tx] = { signer: wallet.contractId, hash }; escribir(c);
-        onSent?.(tx);
-        return { txHash: tx };
+        await sign();
+        return send(wallet, hash, undefined, onSent);
+      },
+      async invoke(_role, wallet, call, onSent) {
+        if (call.method !== 'issue' && call.method !== 'revoke') throw new Error('Unexpected registry call');
+        await sign();
+        return send(wallet, call.method === 'issue' ? call.args[2].bytes32 : undefined, call, onSent);
       },
     }),
-    chain: {
-      isAnchored: async (signer, hash) => leer().anclados.includes(signer + '|' + hash),
-      async waitForTransaction(tx, ms) {
-        const t0 = Date.now();
-        for (;;) {
-          const red = control.red;
-          if (red === 'corte') throw new TypeError('Failed to fetch');
-          if (red === 'error') return 'FAILED';
-          if (red === 'ok' || (red === 'lenta' && control.soltar)) { anclar(tx); return 'SUCCESS'; }
-          if (Date.now() - t0 > ms) return 'TIMEOUT';
-          await esperar(100);
-        }
+    chain,
+    registry: {
+      ...chain,
+      isAnchored: (signer, hash) => control.registryBehind ? Promise.resolve(false) : chain.isAnchored(signer, hash),
+      currentRoot: async signer => {
+        if (control.registryRead === 'offline') throw new TypeError('Failed to fetch');
+        return control.registryRoot ?? leer().roots?.[signer] ?? null;
       },
+      isRevoked: async (signer, index) => leer().revoked?.[signer + '|' + index] ?? false,
     },
     readAnchored: async (signer, hash) => leer().anclados.includes(signer + '|' + hash),
   };

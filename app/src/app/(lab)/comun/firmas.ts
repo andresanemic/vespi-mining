@@ -15,6 +15,9 @@ import { AnchorError, isPasskeyCancelled } from '@/lib/chain/anchor';
 import { FaucetError } from '@/lib/chain/accounts';
 import { buildStepReceipt } from '@/lib/chain/receipts';
 import { loadVisit } from '@/lib/chain/visit';
+import { MOCK_DATE } from '@/lib/chain/credential';
+import { programaDe } from '@/lib/chain/catalog';
+import { RegistrySyncError } from '@/lib/chain/registry';
 import { kitWalletPort, WalletDeployError } from '@/lib/chain/wallet';
 import type { Accion } from '@/lib/lab/v2/estado';
 import type { Rol } from '@/lib/lab/three-step';
@@ -27,8 +30,9 @@ import { aplicarPasoFirmado, estadoActual } from '../useMaqueta';
 /** Where a signature is. 'lista': nothing running (maybe with a problem to say). */
 export type Fase = 'lista' | 'cuenta' | 'crear' | 'desplegar' | 'continuar' | 'firmar' | 'red' | 'anclado';
 /** Why the step is open again; each one has its sentence and its way forward on the sheet. */
-export type Problema = 'sin-passkeys' | 'grifo' | 'lectura' | 'cancelada' | 'despliegue' | 'no-confirmo' | 'rechazada' | 'red-cortada' | 'aplicar';
-export type EstadoFirma = { fase: Fase; problema?: Problema; desde?: number; tx?: string | null };
+export type Problema = 'sin-passkeys' | 'grifo' | 'lectura' | 'cancelada' | 'despliegue' | 'no-confirmo' | 'rechazada' | 'red-cortada' | 'aplicar' | 'registry-busy' | 'registry-mismatch';
+export type RegistryResult = 'issued' | 'seeded' | 'off-catalog' | 'revoked' | 'app-only';
+export type EstadoFirma = { fase: Fase; problema?: Problema; desde?: number; tx?: string | null; result?: RegistryResult };
 
 const LISTA: EstadoFirma = { fase: 'lista' };
 const estados = new Map<string, EstadoFirma>();
@@ -59,7 +63,7 @@ let cadenaLista: Promise<Cadena> | null = null;
 // «creating your account» and «waiting for the network since …» at the right moment.
 const alCrear = new Map<Rol, () => void>();
 const alEnviar = new Map<string, () => void>();
-function cadena(): Promise<Cadena> {
+export function cadena(): Promise<Cadena> {
   if (!cadenaLista) {
     const prueba = (window as unknown as { __vespiCadenaPrueba?: ChainDeps }).__vespiCadenaPrueba;
     const deps: ChainDeps = { ...prueba };
@@ -72,6 +76,11 @@ function cadena(): Promise<Cadena> {
         ...port,
         create: (rol, onCreated) => port.create(rol, w => { alCrear.get(rol)?.(); onCreated?.(w); }),
         signAnchor: (rol, w, hash, onSent) => port.signAnchor(rol, w, hash, tx => { alEnviar.get(hash)?.(); onSent?.(tx); }),
+        ...(port.invoke && { invoke: (role, wallet, call, onSent) => port.invoke!(role, wallet, call, tx => {
+          const issuer = call.args[0];
+          if (issuer && 'address' in issuer) alEnviar.get(issuer.address)?.();
+          onSent?.(tx);
+        }) }),
       };
     };
     cadenaLista = browserChain(sessionStorage, deps);
@@ -98,7 +107,7 @@ function cambiarRegistro(cambio: (f: ReturnType<typeof cargarFirmas>) => ReturnT
 const sinEntrada = (clave: string) => cambiarRegistro(f => ({ ...f, enCurso: f.enCurso.filter(e => e.clave !== clave) }));
 
 /** The network confirmed: the step is applied with its signed clock, and the log keeps its transaction. */
-function completar(e: FirmaEnCurso, tx: string | null) {
+function completar(e: FirmaEnCurso, tx: string | null, result?: RegistryResult) {
   const recibo = estadoActual().recibos.find(r => r.id === e.certificationId);
   const yaFirmado = Boolean(recibo?.pasos[INDICE_PASO[e.paso]].fecha);
   const error = yaFirmado ? null : aplicarPasoFirmado(e.accion, e.reloj);
@@ -107,7 +116,13 @@ function completar(e: FirmaEnCurso, tx: string | null) {
     enCurso: f.enCurso.filter(x => x.clave !== e.clave),
     ancladas: [...f.ancladas.filter(a => claveDe(a.certificationId, a.paso) !== e.clave), anclada],
   }));
-  poner(e.clave, error ? { fase: 'lista', problema: 'aplicar' } : { fase: 'anclado', tx });
+  poner(e.clave, error ? { fase: 'lista', problema: 'aplicar' } : { fase: 'anclado', tx, result });
+}
+
+function registryProblem(error: unknown): Problema | null {
+  if (error instanceof RegistrySyncError) return error.exit === 'retry' ? 'registry-busy' : 'registry-mismatch';
+  if (error instanceof AnchorError && error.sent && (error.kind === 'timeout' || error.kind === 'network')) return 'red-cortada';
+  return null;
 }
 
 /** What a failed anchoring means for the step. A sent signature whose outcome is unknown stays in the record. */
@@ -116,9 +131,9 @@ function fallo(e: FirmaEnCurso, error: unknown) {
   const kind = error instanceof AnchorError ? error.kind : null;
   const enviada = error instanceof AnchorError && error.sent;
   if (!enviada) sinEntrada(e.clave);
-  const problema: Problema = kind === 'cancelled' ? 'cancelada' : kind === 'timeout' ? 'no-confirmo'
-    : kind === 'network' ? 'red-cortada' : kind === 'failed' ? (sinLlaveAqui(error) ? 'sin-passkeys' : 'rechazada')
-    : isPasskeyCancelled(error) ? 'cancelada' : sinLlaveAqui(error) ? 'sin-passkeys' : 'lectura';
+  const problema: Problema = (e.paso === 'validate' ? registryProblem(error) : null) ?? (kind === 'cancelled' ? 'cancelada' : kind === 'timeout' ? 'no-confirmo'
+    : kind === 'network' ? (enviada ? 'red-cortada' : 'lectura') : kind === 'failed' ? (sinLlaveAqui(error) ? 'sin-passkeys' : 'rechazada')
+    : isPasskeyCancelled(error) ? 'cancelada' : sinLlaveAqui(error) ? 'sin-passkeys' : 'lectura');
   poner(e.clave, { fase: 'lista', problema });
 }
 
@@ -143,6 +158,15 @@ function problemaDeCuenta(error: unknown): Problema {
 // ── Signing ───────────────────────────────────────────────────────────────────────────────────────
 
 const enMarcha = new Set<string>();
+const registryRunning = () => [...enMarcha].some(key => key.endsWith(':validate') || key.endsWith(':revoke'));
+
+async function validate(c: Cadena, e: FirmaEnCurso, confirmedTx?: string | null) {
+  const receipt = estadoActual().recibos.find(r => r.id === e.certificationId);
+  const programa = receipt && programaDe(receipt.programa);
+  if (!receipt || programa == null) throw new Error('The certification has no supported program');
+  const outcome = await c.validateCertification({ certificationId: e.certificationId, equipo: receipt.equipo, programa });
+  completar(e, outcome.tx ?? confirmedTx ?? null, outcome.kind === 'issued' ? 'issued' : outcome.reason);
+}
 
 /**
  * One tap on the sheet's button. The first signature of a role makes its passkey and its account and stops
@@ -152,6 +176,7 @@ const enMarcha = new Set<string>();
 export async function firmarPaso(p: { rol: Rol; paso: PasoCadena; accion: Accion; previsto: Previsto }): Promise<void> {
   const clave = claveDe(p.previsto.certificationId, p.paso);
   if (enMarcha.has(clave)) return;
+  if (p.paso === 'validate' && registryRunning()) { poner(clave, { fase: 'lista', problema: 'registry-busy' }); return; }
   if (!passkeysDisponibles()) { poner(clave, { fase: 'lista', problema: 'sin-passkeys' }); return; }
   enMarcha.add(clave);
   try {
@@ -176,20 +201,26 @@ export async function firmarPaso(p: { rol: Rol; paso: PasoCadena; accion: Accion
     catch (error) { poner(clave, { fase: 'lista', problema: problemaDeCuenta(error) }); return; }
 
     const signer = loadVisit(sessionStorage).wallets[p.rol]!.contractId;
-    const { hash } = buildStepReceipt({ step: p.paso, certificationId: p.previsto.certificationId, signer, at: p.previsto.at });
+    const { hash } = buildStepReceipt({ step: p.paso, certificationId: p.previsto.certificationId, signer, at: p.paso === 'validate' ? MOCK_DATE : p.previsto.at });
     const entrada: FirmaEnCurso = { clave, rol: p.rol, paso: p.paso, certificationId: p.previsto.certificationId, at: p.previsto.at, signer, hash, reloj: p.previsto.reloj, accion: p.accion, desde: Date.now() };
     cambiarRegistro(f => ({ ...f, enCurso: [...f.enCurso.filter(x => x.clave !== clave), entrada] }));
     poner(clave, { fase: 'firmar' });
-    alEnviar.set(hash, () => {
+    const sent = () => {
       const desde = Date.now();
       cambiarRegistro(f => ({ ...f, enCurso: f.enCurso.map(x => x.clave === clave ? { ...x, desde } : x) }));
       poner(clave, { fase: 'red', desde });
-    });
+    };
+    alEnviar.set(hash, sent);
+    if (p.paso === 'validate') alEnviar.set(signer, sent);
     try {
-      const { tx } = await c.anchorReceipt(p.rol, hash);
-      completar(entrada, tx);
+      if (p.paso === 'validate') await validate(c, entrada);
+      else {
+        if (p.paso === 'request') c.requestSecret(p.previsto.certificationId);
+        const { tx } = await c.anchorReceipt(p.rol, hash);
+        completar(entrada, tx);
+      }
     } catch (error) { fallo(entrada, error); }
-    finally { alEnviar.delete(hash); }
+    finally { alEnviar.delete(hash); if (p.paso === 'validate') alEnviar.delete(signer); }
   } finally { enMarcha.delete(clave); }
 }
 
@@ -211,6 +242,21 @@ export function reconciliar(): Promise<void> {
     for (const e of enCurso) {
       if (enMarcha.has(e.clave)) continue;
       const confirmada = r.confirmed.find(x => x.receiptHash === e.hash);
+      if (e.paso === 'validate') {
+        const anchored = confirmada || await c.isAnchored(e.signer, e.hash).catch(() => null);
+        if (anchored) {
+          if (registryRunning()) { poner(e.clave, { fase: 'lista', problema: 'red-cortada' }); continue; }
+          enMarcha.add(e.clave);
+          try { await validate(c, e, confirmada?.tx); } catch (error) { fallo(e, error); }
+          finally { enMarcha.delete(e.clave); }
+        } else if (anchored === null || r.waiting.some(x => x.receiptHash === e.hash)) {
+          poner(e.clave, { fase: 'lista', problema: 'red-cortada' });
+        } else {
+          sinEntrada(e.clave);
+          poner(e.clave, { fase: 'lista', problema: 'no-confirmo' });
+        }
+        continue;
+      }
       if (confirmada) { completar(e, confirmada.tx); continue; }
       const espera = r.waiting.find(x => x.receiptHash === e.hash);
       if (espera?.hash) {
@@ -236,6 +282,7 @@ export function reconciliar(): Promise<void> {
 export async function reiniciarVisita(): Promise<void> {
   try { await (await cadena()).clearVisitStorage(); } catch {}
   reiniciarFirmas(sessionStorage);
+  sessionStorage.removeItem(REVOCATION_NOTES);
   estados.clear();
   cadenaLista = null;
   version++;
@@ -245,4 +292,73 @@ export async function reiniciarVisita(): Promise<void> {
 /** The anchored signature of a step in this visit, if any. */
 export function ancladaDe(ancladas: FirmaAnclada[], certificationId: string, paso: PasoCadena): FirmaAnclada | undefined {
   return ancladas.find(a => a.certificationId === certificationId && a.paso === paso);
+}
+
+export function visitCredential(id: string) {
+  if (typeof window === 'undefined') return null;
+  const visit = loadVisit(sessionStorage);
+  const credential = visit.credentials[id];
+  const issuer = visit.wallets.jefatura?.contractId;
+  return credential && issuer ? { ...credential, issuer } : null;
+}
+
+export const revocationKey = (id: string) => id + ':revoke';
+
+const REVOCATION_NOTES = 'vespi-revocation-notes';
+function revocationNotes(): Record<string, string> {
+  try { return JSON.parse(sessionStorage.getItem(REVOCATION_NOTES) ?? '{}'); }
+  catch { return {}; }
+}
+
+export function pendingRevocation(id: string) {
+  return visitCredential(id) ? revocationNotes()[id] ?? null : null;
+}
+
+export async function revoke(id: string, reason: string, checkOnly: boolean, apply: () => boolean): Promise<void> {
+  const key = revocationKey(id);
+  if (enMarcha.has(key)) return;
+  if (registryRunning()) { poner(key, { fase: 'lista', problema: 'registry-busy' }); return; }
+  enMarcha.add(key);
+  const credential = visitCredential(id);
+  try {
+    if (!credential) {
+      poner(key, apply() ? { fase: 'anclado', result: 'app-only' } : { fase: 'lista', problema: 'aplicar' });
+      return;
+    }
+    if (!checkOnly && !passkeysDisponibles()) { poner(key, { fase: 'lista', problema: 'sin-passkeys' }); return; }
+    poner(key, { fase: 'cuenta' });
+    const c = await cadena();
+    if (checkOnly) {
+      const status = await c.chainStatus(credential.issuer, credential.index, id);
+      if (status !== 'revoked') {
+        const pending = loadVisit(sessionStorage).pending.find(p => p.kind === 'revoke' && p.receiptHash === credential.receiptHash);
+        if (status === 'unreachable' || (pending?.sentAt && Date.now() - pending.sentAt < c.config.confirmTimeoutMs)) {
+          poner(key, { fase: 'lista', problema: 'red-cortada' });
+        } else {
+          poner(key, { fase: 'lista', problema: 'no-confirmo' });
+        }
+        return;
+      }
+    }
+    poner(key, { fase: 'firmar' });
+    alEnviar.set(credential.issuer, () => {
+      sessionStorage.setItem(REVOCATION_NOTES, JSON.stringify({ ...revocationNotes(), [id]: reason }));
+      poner(key, { fase: 'red', desde: Date.now() });
+    });
+    const result = await c.revokeCredential(id);
+    if (!apply()) poner(key, { fase: 'lista', problema: 'aplicar' });
+    else {
+      const notes = revocationNotes();
+      delete notes[id];
+      sessionStorage.setItem(REVOCATION_NOTES, JSON.stringify(notes));
+      if ('kind' in result) poner(key, { fase: 'anclado', result: 'app-only' });
+      else poner(key, { fase: 'anclado', result: 'revoked', tx: result.tx });
+    }
+  } catch (error) {
+    const problem = registryProblem(error) ?? (error instanceof AnchorError && error.kind === 'failed' ? 'rechazada' : problemaDeCuenta(error));
+    poner(key, { fase: 'lista', problema: problem });
+  } finally {
+    if (credential) alEnviar.delete(credential.issuer);
+    enMarcha.delete(key);
+  }
 }

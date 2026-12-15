@@ -17,6 +17,9 @@ import { dia, nombre } from '../formato';
 import { useMaqueta } from '../useMaqueta';
 import { useLang, type Lang } from '@/lib/i18n';
 import { etiqueta } from '@/lib/lab/v2/etiquetas';
+import { pendingRevocation, revoke, revocationKey, useFirma, visitCredential } from './firmas';
+import { sePuedeCerrar, SignatureControls } from './FirmaPasskey';
+import AvisoDemo from './AvisoDemo';
 
 const es = {
   calidad: 'Revisión de calidad', certificacionesDe: (quien: string) => <>Certificaciones de {quien}. </>, verTodas: 'Ver todas',
@@ -27,6 +30,10 @@ const es = {
   pasos: ['Solicitó', 'Certificó', 'Validó'], tuValidaste: 'Tú validaste este certificado.', registrar: 'Registrar como revisada', anularBoton: 'Anular',
   dejaDe: 'La autorización deja de estar vigente. Las tres firmas y esta anulación quedan en el historial.', motivo: 'Motivo', escribeMotivo: 'Escribe el motivo.',
   volver: 'Volver a la revisión',
+  onlyApp: 'La anulación queda en la app. Este certificado no tiene una credencial en la cadena.',
+  revokedApp: 'Anulado en la app. Este certificado no tiene una credencial en la cadena.',
+  revokedChain: 'Anulado en la cadena. La prueba de este certificado ya no pasa.',
+  done: 'Listo',
 };
 const en: typeof es = {
   calidad: 'Quality review', certificacionesDe: (quien: string) => <>Certifications by {quien}. </>, verTodas: 'See all',
@@ -37,6 +44,10 @@ const en: typeof es = {
   pasos: ['Requested', 'Certified', 'Validated'], tuValidaste: 'You validated this certificate.', registrar: 'Record as reviewed', anularBoton: 'Revoke',
   dejaDe: 'The authorization stops being valid. The three signatures and this revocation stay in the history.', motivo: 'Reason', escribeMotivo: 'Write the reason.',
   volver: 'Back to the review',
+  onlyApp: 'Revocation is recorded in the app. This certificate has no credential on chain.',
+  revokedApp: 'Revoked in the app. This certificate has no credential on chain.',
+  revokedChain: 'Revoked on chain. This certificate’s proof no longer passes.',
+  done: 'Done',
 };
 const COPY: Record<Lang, typeof es> = { es, en };
 
@@ -84,15 +95,39 @@ export function BandejaInstructor({ instructorId, cuales }: { instructorId: stri
 }
 
 export function HojaRevision({ id, onCerrar }: { id: string; onCerrar: () => void }) {
-  const { estado, personaId, despachar, aMano } = useMaqueta();
+  const { estado, personaId, despachar, aMano, lista, setFirmando, seccion } = useMaqueta();
   const [anulando, setAnulando] = useState(false);
+  const [reason, setReason] = useState('');
+  const signature = useFirma(revocationKey(id));
+  const busy = !sePuedeCerrar(signature.fase);
+  useEffect(() => { setFirmando(busy); return () => setFirmando(false); }, [busy, setFirmando]);
+  const close = useRef(onCerrar);
+  useEffect(() => { close.current = onCerrar; }, [onCerrar]);
+  useEffect(() => {
+    if (signature.result !== 'app-only') return;
+    const timer = window.setTimeout(() => close.current(), 1400);
+    return () => window.clearTimeout(timer);
+  }, [signature.result]);
   const lang = useLang();
   const t = COPY[lang];
   const recibo = estado.recibos.find(r => r.id === id);
   if (!recibo) return null;
-  const enRevision = estadoCalidad(id, estado) === 'en-revision';
-  return <Hoja titulo={anulando ? t.anular : t.revisar} ancho="amplio" animar={aMano} onCerrar={onCerrar}>
-    {!anulando && <>
+  const enRevision = seccion === 'validar' && estadoCalidad(id, estado) === 'en-revision';
+  const credential = lista && visitCredential(id);
+  const pendingReason = enRevision && lista ? pendingRevocation(id) : null;
+  const note = reason || pendingReason;
+  const isRevoking = anulando || Boolean(pendingReason || signature.result);
+  const needsCheck = signature.fase === 'lista' && !signature.problema && Boolean(pendingReason);
+  const result = signature.result;
+  const submit = (motivo: string) => {
+    if (!enRevision) return;
+    void revoke(id, motivo, needsCheck || signature.problema === 'red-cortada', () => despachar({
+      tipo: 'revisarCalidad', reciboId: id, resultado: 'anulada', motivo,
+      actor: { rol: 'jefatura', personaId },
+    }));
+  };
+  return <Hoja titulo={isRevoking ? t.anular : t.revisar} ancho="amplio" animar={aMano} onCerrar={onCerrar} puedeCerrar={() => !busy}>
+    {!isRevoking && <>
       <p>{t.revisaQuien}</p>
       <ul className="m2-firmas-revision" aria-label={t.firmas}>{recibo.pasos.map((paso, i) => <li key={paso.rol}>
         <span>{t.pasos[i]}</span><strong>{nombre(paso.personaId)}</strong><span className="m2-junto">{paso.fecha ? dia(paso.fecha, lang) : ''}</span>
@@ -103,11 +138,24 @@ export function HojaRevision({ id, onCerrar }: { id: string; onCerrar: () => voi
         <button type="button" className="mobile-text-action" onClick={() => setAnulando(true)}>{t.anularBoton}</button>
       </div>} />
     </>}
-    {anulando && <>
-      <p>{t.dejaDe}</p>
-      <Formulario accion={t.anular} campos={[{ id: 'motivo', etiqueta: t.motivo, multilinea: true, obligatorio: true, maximo: 400, validar: valor => valor.trim() ? undefined : t.escribeMotivo }]}
-        onGuardar={({ motivo }) => { if (despachar({ tipo: 'revisarCalidad', reciboId: id, resultado: 'anulada', motivo })) onCerrar(); }} />
-      <button type="button" className="m2-texto" onClick={() => setAnulando(false)}>{t.volver}</button>
+    {isRevoking && <>
+      {result === 'revoked' || result === 'app-only' ? <>
+        <p role="status">{result === 'revoked' ? t.revokedChain : t.revokedApp}</p>
+        <button type="button" className="mobile-action" onClick={onCerrar}>{t.done}</button>
+      </> : <>
+        {credential && <AvisoDemo />}
+        <p>{t.dejaDe}</p>
+        {!credential && <p className="m2-nota">{t.onlyApp}</p>}
+        {!note ? <>
+          <Formulario accion={t.anular} campos={[{ id: 'motivo', etiqueta: t.motivo, multilinea: true, obligatorio: true, maximo: 400, validar: valor => valor.trim() ? undefined : t.escribeMotivo }]}
+            onGuardar={({ motivo }) => { if (credential) setReason(motivo); else submit(motivo); }} />
+          <button type="button" className="m2-texto" onClick={() => setAnulando(false)}>{t.volver}</button>
+        </> : <>
+          <p className="m2-nota"><strong>{t.motivo}</strong> {note}</p>
+          <SignatureControls firma={needsCheck ? { ...signature, problema: 'red-cortada' } : signature}
+            boton={t.anular} enabled={enRevision} onSign={() => submit(note)} />
+        </>}
+      </>}
     </>}
   </Hoja>;
 }

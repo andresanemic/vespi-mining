@@ -292,6 +292,7 @@ async function textoPDF(bytes) {
 caso('«Revisar antes de firmar» muestra la frase exacta y un doble toque deja una sola firma', [390], async (pagina, origen) => {
   await abrir(pagina, origen, '?rol=operador&seccion=instruccion');
   await pagina.getByRole('button', { name: 'Solicitar evaluación' }).click();
+  await writeEvaluationRequest(pagina);
   await pagina.getByRole('button', { name: 'Revisar antes de firmar' }).click();
   const hoja = pagina.getByRole('dialog', { name: 'Solicitar evaluación' });
   await hoja.getByText('Qué firmas').waitFor();
@@ -441,8 +442,16 @@ caso('el Inicio del operador saluda, dice su estado y lista sus pendientes', [32
 });
 
 // ── instructor ───────────────────────────────────────────────────
+async function writeEvaluationRequest(page) {
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Programa', { exact: true }).selectOption('Más');
+  await form.getByLabel('Equipo', { exact: true }).fill('CAEX serie E');
+  await form.getByLabel('Tema', { exact: true }).fill('Evaluación de operación en transporte');
+}
+
 async function operadorPide(pagina, origen) {
   await abrir(pagina, origen, '?rol=operador&detalle=solicitar');
+  await writeEvaluationRequest(pagina);
   await pagina.getByRole('button', { name: 'Revisar antes de firmar' }).click();
   await pagina.getByRole('button', { name: 'Firmar y enviar' }).click();
   await pagina.getByText(/Paso 2 de 3\. Espera/).waitFor();

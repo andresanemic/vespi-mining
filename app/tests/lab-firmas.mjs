@@ -61,10 +61,12 @@ const visita = pagina => pagina.evaluate(() => JSON.parse(sessionStorage.getItem
 const recibos = async pagina => (await maqueta(pagina))?.recibos ?? estadoInicial().recibos;
 
 /** The operator's request, up to the review sheet. `programa` picks another program than the assigned one. */
-async function abrirPedido(pagina, origen, programa) {
+async function abrirPedido(pagina, origen, programa = 'Más', equipment = 'CAEX serie E') {
   await abrir(pagina, origen, en('rol=operador&seccion=instruccion'));
   await pagina.getByRole('button', { name: 'Request evaluation' }).first().click();
-  if (programa) await pagina.getByLabel('Program', { exact: true }).selectOption(programa);
+  await pagina.getByLabel('Program', { exact: true }).selectOption(programa);
+  await pagina.getByLabel('Equipment', { exact: true }).fill(equipment);
+  await pagina.getByLabel('Topic', { exact: true }).fill('Equipment evaluation');
   await pagina.getByRole('button', { name: 'Review before signing' }).click();
   await boton(pagina).waitFor();
 }
@@ -503,6 +505,255 @@ caso('captures: the states of a signature', [320, 1440], async (pagina, origen, 
     await captura(pagina, 'marco', 'reiniciar', ancho, motor);
   }
 }, { sim: { conLlaves: false } });
+
+caso('registry: typing before hydration keeps every character', [320], async (pagina, origen) => {
+  let resume;
+  const hydration = new Promise(resolve => { resume = resolve; });
+  await pagina.route('**/_next/static/**/*.js', async route => { await hydration; await route.continue(); });
+  await pagina.goto(origen + '/' + en('verificar=buscar'), { waitUntil: 'commit' });
+  const input = pagina.getByLabel('Certificate ID');
+  try { await input.pressSequentially('VM-002'); } finally { resume(); }
+  await pagina.locator('[data-maqueta-lista]').waitFor();
+  assert.equal(await input.inputValue(), 'VM-002');
+  await pagina.getByRole('button', { name: 'Verify', exact: true }).click();
+  await pagina.locator('.m2-linea-firmas').waitFor();
+});
+
+caso('registry: validation signs and explains why a demo certificate has no credential', [320, 1440], async (pagina, origen, width, engine) => {
+  await abrir(pagina, origen, en('rol=jefatura&seccion=validar&detalle=validar:certificado-024'));
+  await hoja(pagina).getByRole('button', { name: 'Validate', exact: true }).click();
+  await tocar(pagina);
+  await hoja(pagina).getByText('This demo certificate was signed without issuing a credential.').waitFor({ timeout: 4000 });
+  assert.equal((await llamadas(pagina)).firmar, 1);
+  assert.equal((await firmas(pagina)).ancladas.filter(a => a.paso === 'validate').length, 1);
+  assert.equal(Object.keys((await visita(pagina)).credentials).length, 0);
+  await captura(pagina, 'validate', 'demo-without-credential', width, engine);
+});
+
+async function requestAndCertify(page, origin, program = 'Más', equipment = 'CAEX serie E') {
+  await abrirPedido(page, origin, program, equipment);
+  await firmarHastaCerrar(page, 120_000);
+  const id = (await firmas(page)).ancladas.filter(a => a.paso === 'request').at(-1).certificationId;
+  assert.ok((await visita(page)).requests?.[id]?.commitment, 'the request has a visit commitment');
+  await abrir(page, origin, en('rol=instructor&seccion=alumnos&detalle=alumno:alumno-1'));
+  await hoja(page).getByRole('button', { name: 'Accept request' }).click();
+  for (let i = 0; i < 10; i++) await hoja(page).getByRole('button', { name: /^Complete:/ }).click();
+  await hoja(page).getByRole('button', { name: 'Certify', exact: true }).click();
+  await firmarHastaCerrar(page, 120_000);
+  return id;
+}
+
+async function openValidation(page, origin, id) {
+  await abrir(page, origin, en('rol=jefatura&seccion=validar&detalle=validar:' + id));
+  await hoja(page).getByRole('button', { name: 'Validate', exact: true }).click();
+}
+
+async function openRevocation(page, origin, id) {
+  await abrir(page, origin, en('rol=jefatura&seccion=validar&detalle=revisar:' + id));
+  await hoja(page).getByRole('button', { name: 'Revoke', exact: true }).click();
+  await hoja(page).getByLabel('Reason', { exact: true }).fill('The training record was incomplete.');
+  await hoja(page).getByRole('button', { name: 'Revoke certification' }).click();
+}
+
+caso('registry: one signature issues and the public link follows revocation', [320, 1440], async (page, origin, width, engine, browser) => {
+  const id = await requestAndCertify(page, origin);
+  await openValidation(page, origin, id);
+  const before = (await llamadas(page)).firmar;
+  await boton(page).dblclick();
+  await hoja(page).getByText('What’s next: the principal opens the period and sets the slots.').waitFor();
+  assert.equal((await llamadas(page)).firmar - before, 1);
+  const issued = (await visita(page)).credentials[id];
+  assert.equal(issued.confirmed, 'issued');
+  assert.equal((await visita(page)).leaves.length, 3);
+  const publicLink = await hoja(page).getByRole('link', { name: 'Verify certificate' }).getAttribute('href');
+  const signed = (await firmas(page)).ancladas.find(a => a.certificationId === id && a.paso === 'validate');
+  assert.ok(signed.tx);
+  assert.equal(signed.hash, issued.receiptHash);
+
+  const context = await browser.newContext({
+    ...(engine === 'webkit' ? devices['iPhone 13 Mini'] : { viewport: { width, height: width > 900 ? 900 : 844 } }),
+    locale: 'en-US', colorScheme: 'light',
+  });
+  try {
+    const chain = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('__vespi-sim-cadena')));
+    // Share the simulated network's public data with a fresh browser context, without bringing the visit.
+    await conCadenaSimulada(context, { conLlaves: false });
+    const external = await context.newPage();
+    const publish = async () => {
+      const { anclados, roots, revoked } = await chain();
+      await external.evaluate(data => sessionStorage.setItem('__vespi-sim-cadena', JSON.stringify(data)), { accounts: [], deployed: [], cuentas: [], desplegadas: [], txs: {}, anclados, roots, revoked });
+    };
+    await abrir(external, origin, en('verificar=buscar'));
+    await publish();
+    await abrir(external, origin, en(publicLink));
+    await external.getByText('Valid on chain', { exact: true }).waitFor({ timeout: 5000 });
+    await external.getByText(`Position ${issued.index + 1} in this issuer’s registry`, { exact: true }).waitFor();
+    await external.getByText('The certificate details are in the visit that created it.').waitFor();
+    await external.getByText('VM-' + id.split('-').at(-1), { exact: true }).waitFor();
+    assert.equal(await external.locator('.m2-linea-firmas').count(), 0);
+    assert.equal(await visita(external), null);
+    assert.equal((await chain()).txs[signed.tx].call.method, 'issue');
+    await captura(external, 'verify', 'valid', width, engine);
+    const foreign = new URL(origin + '/' + publicLink);
+    foreign.searchParams.set('verificar', 'VM-999');
+    await abrir(external, origin, en(foreign.search));
+    await external.getByText('No record on chain', { exact: true }).waitFor();
+    await captura(external, 'verify', 'no-record', width, engine);
+    await sim(external, { registryRead: 'offline' });
+    await abrir(external, origin, en(publicLink));
+    await external.getByText('Could not read the chain', { exact: true }).waitFor();
+    await captura(external, 'verify', 'offline', width, engine);
+    await sim(external, { registryRead: 'ok' });
+    await external.getByRole('button', { name: 'Check again' }).click();
+    await external.getByText('Valid on chain', { exact: true }).waitFor();
+
+    await abrir(page, origin, en('rol=jefatura&seccion=validar&detalle=certificado:' + id));
+    assert.equal(await hoja(page).getByRole('button', { name: 'Revoke', exact: true }).count(), 0);
+    await openRevocation(page, origin, id);
+    await captura(page, 'revoke', 'review', width, engine);
+    await tocar(page);
+    await hoja(page).getByText('Revoked on chain. This certificate’s proof no longer passes.').waitFor();
+    const revoked = await visita(page);
+    assert.equal(revoked.leaves[issued.index], '0');
+    assert.equal(revoked.credentials[id].confirmed, 'revoked');
+    assert.equal((await llamadas(page)).firmar - before, 2, 'issue and revoke each sign once');
+    assert.equal((await chain()).revoked[signed.signer + '|' + issued.index], true);
+    await captura(page, 'revoke', 'confirmed', width, engine);
+    await publish();
+    await abrir(external, origin, en(publicLink));
+    await external.getByText('Revoked on chain', { exact: true }).waitFor();
+    await captura(external, 'verify', 'revoked', width, engine);
+
+    await openRevocation(page, origin, 'certificado-002');
+    await hoja(page).getByText(/^Revoked in the app\./).waitFor();
+    assert.equal((await llamadas(page)).firmar - before, 2, 'a local revocation does not sign');
+    await captura(page, 'revoke', 'local-only', width, engine);
+    await abrir(page, origin, en('verificar=' + id));
+    await page.getByText('The training record was incomplete.', { exact: false }).waitFor();
+    assert.equal(await page.locator('.m2-linea-firmas li[data-estado="firmado"]').count(), 3);
+    if (width === 320 && capturas) {
+      await external.evaluate(() => { localStorage.setItem('vespi-theme', 'dark'); localStorage.setItem('vespi-lang', 'es'); });
+      await abrir(external, origin, '?lang=es&' + publicLink.slice(1));
+      await external.getByText('Anulado en la cadena', { exact: true }).waitFor();
+      await captura(external, 'verify', 'revoked', width, engine, { idioma: 'es', tema: 'oscuro' });
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+caso('registry: equipment outside the catalog anchors and issues nothing', [320, 1440], async (page, origin, width, engine) => {
+  const id = await requestAndCertify(page, origin, 'Más', 'Front-end loader');
+  await openValidation(page, origin, id);
+  const before = (await llamadas(page)).firmar;
+  await tocar(page);
+  await hoja(page).getByText('The signature was anchored. The equipment is outside the catalog, so no credential was issued.').waitFor();
+  assert.equal((await llamadas(page)).firmar - before, 1);
+  assert.equal((await visita(page)).credentials[id], undefined);
+  await captura(page, 'validate', 'equipment-outside-catalog', width, engine);
+});
+
+caso('registry: a delayed registry offers retry and an incompatible registry offers restart', [320], async (page, origin, width, engine) => {
+  const id = await requestAndCertify(page, origin);
+  await openValidation(page, origin, id);
+  assert.equal(await firmarHastaCerrar(page), 1);
+  await openRevocation(page, origin, id);
+  const before = (await llamadas(page)).firmar;
+  await sim(page, { registryRoot: '01'.repeat(32), registryBehind: true });
+  await tocar(page);
+  await hoja(page).getByText('The registry is being updated. Try again in a moment.').waitFor();
+  await captura(page, 'revoke', 'registry-updating', width, engine);
+  assert.equal(await boton(page).innerText(), 'Try again');
+  await sim(page, { registryBehind: false });
+  await tocar(page);
+  await hoja(page).getByText('The registry on Stellar differs from this visit’s record. Restart the tour to continue.').waitFor();
+  await captura(page, 'revoke', 'registry-mismatch', width, engine);
+  assert.equal((await llamadas(page)).firmar, before, 'both failures happen before signing');
+  await hoja(page).getByRole('button', { name: 'Restart the tour' }).click();
+  await hoja(page).getByText(/^Confirm the restart/).waitFor();
+  await hoja(page).getByRole('button', { name: 'Restart the tour' }).click();
+  await hoja(page).waitFor({ state: 'detached' });
+  assert.equal((await visita(page))?.credentials[id], undefined);
+}, { webkit: false, motivo: 'one capture each of the registry errors' });
+
+caso('registry: real kit on the audit contracts keeps a late revocation through the next issue', [390], async (_page, originIp, _width, _engine, browser) => {
+  const contracts = {
+    crewGate: 'CDQM4PL7IXY5O5KRFC3MBOM2MELJT5L2GVIJ4IWEOZ6VG3SQZH66EWFY',
+    receiptAnchor: 'CCZEXJ6BYXHLLTJBYMKQAWLSECH5S7UEEWWDQFHQKTNACYTPC22PLOG7',
+  };
+  const { chainConfig } = await import('../src/lib/chain/config.ts');
+  const { generateProof, readContext } = await import('../src/lib/chain/proof.ts');
+  const { checkOnChain } = await import('../src/lib/chain/zkverify.ts');
+  const { groth16 } = await import('snarkjs');
+  const cfg = { ...chainConfig(), ...contracts };
+  const origin = originIp.replace('127.0.0.1', 'localhost');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  try {
+    await context.addInitScript(contracts => { window.__vespiCadenaPrueba = { contracts }; }, contracts);
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    let hold = false;
+    let hidden;
+    let hideUntil = 0;
+    await page.route(cfg.rpcUrl + '/**', async route => {
+      const body = route.request().method() === 'POST' ? route.request().postDataJSON() : null;
+      if (hold && body?.method === 'sendTransaction') {
+        hold = false;
+        const response = await route.fetch();
+        const { result } = await response.json();
+        hidden = result?.hash;
+        hideUntil = Date.now() + 75_000;
+        return route.fulfill({ response });
+      }
+      if (hidden && body?.method === 'getTransaction' && body.params.hash === hidden && Date.now() < hideUntil) {
+        return route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result: { status: 'NOT_FOUND', latestLedger: 1, latestLedgerCloseTime: '0', oldestLedger: 1, oldestLedgerCloseTime: '0' } } });
+      }
+      await route.continue();
+    });
+    const id = await requestAndCertify(page, origin);
+    await openValidation(page, origin, id);
+    assert.equal(await firmarHastaCerrar(page, 120_000), 2, 'the first use creates its passkey, then one touch signs');
+    const validation = (await firmas(page)).ancladas.find(a => a.certificationId === id && a.paso === 'validate');
+    assert.match(validation.tx, /^[0-9a-f]{64}$/);
+    console.log('     audit issue: ' + validation.tx + ' · issuer ' + validation.signer);
+    const gate = { gate: 'ramp-1', equipo: 1, mascara: 15, fecha: 20261207 };
+    const contextValue = await readContext(cfg, gate);
+    // Only the proof witness is read into memory. Account keys and passkeys stay in the browser.
+    const witness = await page.evaluate(id => {
+      const visit = JSON.parse(sessionStorage.getItem('vespi-mining-visit-1'));
+      return { wallets: {}, credentials: { [id]: visit.credentials[id] }, leaves: visit.leaves, pending: [], demoCrew: [] };
+    }, id);
+    const generated = await generateProof({ certificationId: id, equipo: gate.equipo, mascara: gate.mascara, fechaControl: gate.fecha, contexto: contextValue }, {
+      store: { getItem: () => JSON.stringify(witness), removeItem() {}, setItem() {} },
+      wasm: fileURLToPath(new URL('../public/zk/vigencia.wasm', import.meta.url)),
+      zkey: fileURLToPath(new URL('../public/zk/vigencia_final.zkey', import.meta.url)),
+      prove: (input, wasm, zkey) => groth16.fullProve(input, wasm, zkey, undefined, undefined, { singleThread: true }),
+    });
+    const proof = { ...gate, issuer: validation.signer, proof: generated.proof, nullifier: generated.nullifier };
+    assert.equal(await checkOnChain(cfg, proof), true);
+    console.log('     audit check before revocation: true');
+    const second = await requestAndCertify(page, origin, 'Avanza');
+    await openRevocation(page, origin, id);
+    hold = true;
+    await tocar(page);
+    await hoja(page).getByRole('button', { name: 'Check again' }).waitFor({ timeout: 74_000 });
+    assert.match(hidden, /^[0-9a-f]{64}$/);
+    console.log('     audit revoke with hidden confirmation: ' + hidden);
+    await openValidation(page, origin, second);
+    assert.equal(await firmarHastaCerrar(page, 120_000), 1);
+    const nextValidation = (await firmas(page)).ancladas.find(a => a.certificationId === second && a.paso === 'validate');
+    console.log('     audit issue after late revoke: ' + nextValidation.tx);
+    assert.equal(await checkOnChain(cfg, proof), false);
+    console.log('     audit check after second issue: false');
+    await abrir(page, origin, en('rol=jefatura&seccion=validar&detalle=revisar:' + id));
+    await hoja(page).getByRole('button', { name: 'Check again' }).click();
+    await hoja(page).getByText('Revoked on chain. This certificate’s proof no longer passes.').waitFor();
+  } finally {
+    await context.close();
+  }
+}, { sim: false, red: true, webkit: false });
 
 // ── Runner ──────────────────────────────────────────────────────────────────
 const app = next({ dev: false });

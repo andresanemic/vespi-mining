@@ -49,7 +49,7 @@ export function HojaValidar({ id, onCerrar }: { id: string; onCerrar: () => void
     ]}
     sobre={t.sobre}
     quienVe={t.quienVe}
-    onConfirmar={() => despachar({ tipo: 'validar', reciboId: recibo.id })}
+    anclaje={{ rol: 'jefatura', paso: 'validate', accion: { tipo: 'validar', reciboId: recibo.id } }}
     onCerrar={() => { if (!siguienteRol(buscarCertificado(estado, id) ?? recibo)) abrir('sellado:' + recibo.id); else setModo('ver'); }} />;
   return <Hoja titulo={modo === 'devolver' ? t.devolverAl : nombre(recibo.alumnoId)} ancho="amplio" animar={aMano} onCerrar={onCerrar}>
     {modo === 'ver' && <RegistroFirmas recibo={recibo} accion={siguienteRol(recibo) === 'jefatura' && <div className="m2-acciones">

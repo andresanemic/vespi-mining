@@ -40,7 +40,7 @@ export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, 
   quienVe: string;
   boton?: string;
   /** Devuelve true si la firma quedó registrada. */
-  onConfirmar: () => boolean;
+  onConfirmar?: () => boolean;
   onCerrar: () => void;
   extra?: ReactNode;
   /** With it, the button signs with the passkey and the step advances only when the anchor confirms. */
@@ -77,7 +77,7 @@ export default function RevisarFirma({ titulo: tituloDado, frase, datos, sobre, 
     setFirmando(true);
     // La firma tarda un momento, como en /app: el botón queda inactivo y en anillo mientras corre.
     temporizador.current = window.setTimeout(() => {
-      const ok = onConfirmar();
+      const ok = onConfirmar?.();
       setFirmando(false);
       if (!ok) { enCurso.current = false; setFase('revision'); return; }
       hecha.current = true;

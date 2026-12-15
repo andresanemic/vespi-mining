@@ -16,15 +16,21 @@ import { textoVigencia, vencimientoDe } from '../formato';
 import { useLang, type Lang } from '@/lib/i18n';
 import { etiqueta } from '@/lib/lab/v2/etiquetas';
 import { useMaqueta } from '../useMaqueta';
+import { useFirma } from './firmas';
+import { ValidationResult } from './FirmaPasskey';
+import { claveDe } from '@/lib/lab/v2/anclajes';
 
-const es = { certificado: 'Certificado', noDisponible: 'Este certificado ya no está disponible.', verPedido: 'Ver pedido de renovación', renovar: 'Renovar' };
-const en: typeof es = { certificado: 'Certificate', noDisponible: 'This certificate is no longer available.', verPedido: 'See the renewal request', renovar: 'Renew' };
+const es = { certificado: 'Certificado', noDisponible: 'Este certificado ya no está disponible.', verPedido: 'Ver pedido de renovación', renovar: 'Renovar',
+  next: 'Qué sigue: la mandante crea el mes y define los cupos.' };
+const en: typeof es = { certificado: 'Certificate', noDisponible: 'This certificate is no longer available.', verPedido: 'See the renewal request', renovar: 'Renew',
+  next: 'What’s next: the principal opens the period and sets the slots.' };
 const COPY: Record<Lang, typeof es> = { es, en };
 
 export default function HojaCertificado({ id, onCerrar, sellar = false, accion }: { id: string; onCerrar: () => void; sellar?: boolean; accion?: React.ReactNode }) {
   const { estado, rol, personaId, abrir, aMano } = useMaqueta();
   const lang = useLang();
   const t = COPY[lang];
+  const validation = useFirma(claveDe(id, 'validate'));
   const recibo = buscarCertificado(estado, id);
   if (!recibo) return <Hoja titulo={t.certificado} onCerrar={onCerrar}><p>{t.noDisponible}</p></Hoja>;
   const anulado = estado.calidad[recibo.id]?.estado === 'anulada';
@@ -47,6 +53,8 @@ export default function HojaCertificado({ id, onCerrar, sellar = false, accion }
   if (validado) return <Hoja titulo={t.certificado} ayuda={<Ayuda clave="certificado" />} animar={aMano} ancho="amplio" onCerrar={onCerrar}>
     <div className="m2-certificado-columna">
       <ImagenCertificado recibo={recibo} vence={vence ?? undefined} />
+      {sellar && <ValidationResult result={validation.result} />}
+      {sellar && validation.result === 'issued' && <p className="m2-nota">{t.next}</p>}
       {accion ?? (primaria && <div className="m2-acciones m2-certificado-acciones">{primaria}{secundaria}</div>)}
       <RegistroFirmas recibo={recibo} sellar={sellar} plegado />
     </div>
