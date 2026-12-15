@@ -40,6 +40,12 @@
   border: 1px solid var(--line-hover); border-radius: 14px; background: var(--panel);
   box-shadow: 0 20px 50px -20px #000a;
 }
+/* Bajo 375 px a la derecha de la píldora van los ajustes, y el menú, alineado a ella, se salía por la izquierda:
+   se alinea al borde derecho de la cabecera, que es su caja. */
+@media (max-width: 374px) {
+  .m2-top .m2-pildora { position: static; }
+  .m2-top .m2-pildora-menu { width: min(18rem, 100%); }
+}
 .m2-pildora-grupo { margin: 6px 0 0; font: 500 .82rem/1.2 var(--body); color: var(--muted); }
 .m2-pildora-menu [role="group"] { display: grid; gap: 4px; }
 .m2-pildora-menu button {
@@ -813,6 +819,9 @@ html[data-theme="light"] .v-app.m2 { --app-garden: var(--m2-escena-claro, var(--
 .m2-tarjeta-persona-cabeza { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(14px, 4vw, 22px); align-items: center; }
 .m2-tarjeta-persona .m2-avatar { width: clamp(88px, 26vw, 132px); height: clamp(88px, 26vw, 132px); margin: 0; border: 4px solid var(--panel); }
 .m2-tarjeta-persona-nombre { display: grid; gap: 6px; min-width: 0; }
+/* En el teléfono un nombre largo no cabe junto a la imagen (de 375 a 480 px queda justo con uno de 40 letras):
+   la imagen va arriba y el nombre y el cargo usan todo el ancho. */
+@media (max-width: 480px) { .m2-tarjeta-persona-cabeza { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
 .m2 .m2-tarjeta-persona-nombre h1 { margin: 0; font: 700 clamp(1.7rem, 7.4vw, 2.6rem)/1.04 var(--display); letter-spacing: -.035em; overflow-wrap: normal; text-wrap: balance; }
 .m2-tarjeta-persona-nombre p { margin: 0; }
 .m2-tarjeta-persona-etapa { display: grid; gap: 12px; }
@@ -833,7 +842,7 @@ html[data-theme="light"] .v-app.m2 { --app-garden: var(--m2-escena-claro, var(--
 @media (max-width: 420px) { .m2-tarjeta-persona-acciones .m2-secundario { width: 100%; justify-content: center; } }
 /* Un conteo por programa: cuatro piezas iguales, sin línea ni nodos. */
 .m2-conteo-programas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.m2-conteo-programas .m2-estacion { min-width: 0; padding: 10px 8px; border-radius: 12px; background: color-mix(in srgb, var(--action) 9%, var(--panel)); }
+.m2-conteo-programas .m2-estacion { min-width: 0; padding: 10px 2px; border-radius: 12px; background: color-mix(in srgb, var(--action) 9%, var(--panel)); }
 .m2-conteo-programas .m2-estacion > div { display: grid; justify-items: center; gap: 2px; }
 .m2-conteo-programas .m2-estacion-cifra { font: 650 1.5rem/1.1 var(--body); font-variant-numeric: tabular-nums; }
 .m2-conteo-programas .m2-estacion-nombre { color: var(--muted); font: 600 .82rem/1.2 var(--body); }

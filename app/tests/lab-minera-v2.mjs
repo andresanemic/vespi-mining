@@ -2845,6 +2845,40 @@ caso('reparto: las filas de las secciones sin pestaña ocupan el ancho de las de
   await captura(pagina, `reparto-filas-${ancho}`);
 });
 
+// Lo que el texto pinta, medido con un rango y no con la caja del elemento, contra el contenido de su caja (sin el relleno).
+const textoFueraDeSuCaja = (pagina, caja, dentro) => pagina.evaluate(([caja, dentro]) => [...document.querySelectorAll(caja)].filter(c => c.getClientRects().length).flatMap(c => {
+  const r = c.getBoundingClientRect(); const e = getComputedStyle(c);
+  const izq = r.left + parseFloat(e.borderLeftWidth) + parseFloat(e.paddingLeft), der = r.right - parseFloat(e.borderRightWidth) - parseFloat(e.paddingRight);
+  return [...c.querySelectorAll(dentro)].filter(n => n.getClientRects().length && n.textContent.trim()).map(n => {
+    const rango = document.createRange(); rango.selectNodeContents(n); const q = rango.getBoundingClientRect();
+    return { texto: n.textContent.trim().slice(0, 40), izq: Math.round(izq - q.left), der: Math.round(q.right - der) };
+  }).filter(f => f.izq > 1 || f.der > 1);
+}), [caja, dentro]);
+// Hallazgo 4 de la revisión de A0 y A1, y el nombre largo de A7, adelantado.
+caso('el nombre de la tarjeta del Perfil y su cargo quedan dentro de la tarjeta, también con un nombre de 40 letras', [320, 1440], async (pagina, origen) => {
+  for (const rol of ['operador', 'instructor', 'jefatura']) {
+    await abrir(pagina, origen, `?rol=${rol}&seccion=perfil`);
+    await pagina.locator('section.m2-tarjeta-persona h1').waitFor();
+    assert.deepEqual(await textoFueraDeSuCaja(pagina, 'section.m2-tarjeta-persona', '.m2-tarjeta-persona-nombre > *'), [], `${rol}: el nombre y el cargo no pasan el borde de la tarjeta`);
+  }
+  const largo = 'Maximiliana Brumaclara Cumbreluz de Quebrada';
+  assert.equal(largo.replace(/\s/g, '').length, 40);
+  await pagina.locator('section.m2-tarjeta-persona h1').evaluate((h, nombre) => { h.textContent = nombre; }, largo);
+  assert.deepEqual(await textoFueraDeSuCaja(pagina, 'section.m2-tarjeta-persona', '.m2-tarjeta-persona-nombre > *'), [], 'un nombre de 40 letras no pasa el borde de la tarjeta');
+  assert.deepEqual(await palabrasCortadas(pagina, 'section.m2-tarjeta-persona h1'), [], 'ni se corta una palabra del nombre');
+});
+caso('a 320, «Avanza» cabe en su cuadro del grupo y el menú «Ver como» queda dentro de la ventana', [320], async (pagina, origen) => {
+  await abrir(pagina, origen, '?rol=instructor');
+  await pagina.locator('.m2-conteo-programas li.m2-estacion').first().waitFor();
+  assert.deepEqual(await textoFueraDeSuCaja(pagina, '.m2-conteo-programas li.m2-estacion', '.m2-estacion-nombre'), [], 'cada programa cabe en su cuadro');
+  await abrir(pagina, origen, '?rol=operador');
+  await pagina.locator('details.m2-pildora > summary').click();
+  const menu = pagina.locator('.m2-pildora-menu');
+  await menu.waitFor();
+  const m = await menu.evaluate(n => { const r = n.getBoundingClientRect(); return { izq: Math.round(r.left), der: Math.round(r.right), ancho: innerWidth }; });
+  assert.ok(m.izq >= 0 && m.der <= m.ancho, `el menú queda dentro de la ventana (${JSON.stringify(m)})`);
+});
+
 caso('forma: en el teléfono ningún control mide menos de 44 px, tampoco el selector de programas; un tramo sin personas no pinta barra', [320, 375], async (pagina, origen) => {
   await abrir(pagina, origen, '?rol=operador');
   await yaLaConoce(pagina);
