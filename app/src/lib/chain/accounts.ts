@@ -14,6 +14,7 @@ export type { Keypair };
 
 export type AccountsNetwork = {
   newKeypair(): Keypair | Promise<Keypair>;
+  /** Whether the account exists; throws when the network cannot be read (not the same as «does not exist»). */
   accountExists(publicKey: string): Promise<boolean>;
   /** Asks the testnet faucet to create and fund the account. */
   friendbot(publicKey: string): Promise<void>;
@@ -33,15 +34,43 @@ export class FaucetError extends Error {
 export const VISIT_BALANCES = { principal: '110', contractor: '10', escrowAdmin: '10' } as const;
 export type VisitAccounts = { principal: string; contractor: string; escrowAdmin: string };
 
+/** The network could not be read: the screen says so (not that the faucet failed) and offers to retry. */
+export class NetworkReadError extends Error {
+  constructor(cause: unknown) {
+    super('the testnet network could not be read', { cause });
+    this.name = 'NetworkReadError';
+  }
+}
+
+async function exists(net: AccountsNetwork, publicKey: string): Promise<boolean> {
+  try {
+    return await net.accountExists(publicKey);
+  } catch (e) {
+    throw new NetworkReadError(e);
+  }
+}
+
+// One fee-account creation per visit store at a time: a double tap or a repeated effect on first load gets
+// the same account instead of a second key and a second faucet call.
+const feeInFlight = new WeakMap<VisitStore, Promise<string>>();
+
 /** The visit's fee account, funded; created and funded only once per visit. Returns its public key. */
-export async function ensureFeeAccount(store: VisitStore, net: AccountsNetwork): Promise<string> {
+export function ensureFeeAccount(store: VisitStore, net: AccountsNetwork): Promise<string> {
+  const running = feeInFlight.get(store);
+  if (running) return running;
+  const p = ensureFeeAccountOnce(store, net).finally(() => feeInFlight.delete(store));
+  feeInFlight.set(store, p);
+  return p;
+}
+
+async function ensureFeeAccountOnce(store: VisitStore, net: AccountsNetwork): Promise<string> {
   let visit = loadVisit(store);
   if (!visit.feeAccount) {
     visit = { ...visit, feeAccount: await net.newKeypair() };
     saveVisit(store, visit); // kept before the faucet is called
   }
   const fee = visit.feeAccount!;
-  if (await net.accountExists(fee.publicKey)) return fee.publicKey;
+  if (await exists(net, fee.publicKey)) return fee.publicKey;
   try {
     await net.friendbot(fee.publicKey);
   } catch (e) {
@@ -61,7 +90,7 @@ export async function createVisitAccounts(store: VisitStore, net: AccountsNetwor
   const a = visit.accounts!;
   const out = { principal: a.principal.publicKey, contractor: a.contractor.publicKey, escrowAdmin: a.escrowAdmin.publicKey };
   // The three are created in one transaction: if the principal exists, the transaction landed.
-  if (await net.accountExists(out.principal)) return out;
+  if (await exists(net, out.principal)) return out;
   await net.createAccounts(visit.feeAccount!, [
     { publicKey: out.principal, startingBalance: VISIT_BALANCES.principal },
     { publicKey: out.contractor, startingBalance: VISIT_BALANCES.contractor },
@@ -80,13 +109,15 @@ export function stellarAccountsNetwork(cfg: { rpcUrl: string; networkPassphrase:
       try {
         await new rpc.Server(cfg.rpcUrl).getAccount(publicKey);
         return true;
-      } catch {
-        return false;
+      } catch (e) {
+        // The RPC answers «Account not found» for a missing account; anything else is a failed read.
+        if (/not found/i.test(String((e as Error)?.message ?? e))) return false;
+        throw e;
       }
     },
     async friendbot(publicKey) {
       const r = await fetch(`${cfg.friendbotUrl}?addr=${encodeURIComponent(publicKey)}`);
-      if (!r.ok) throw new Error(`friendbot answered ${r.status}`);
+      if (!r.ok) throw new Error(`friendbot answered ${r.status}: ${(await r.text()).slice(0, 200)}`);
     },
     async createAccounts(fee, to) {
       const { Keypair: Kp, Operation, TransactionBuilder, rpc } = await sdk();

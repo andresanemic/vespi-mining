@@ -102,3 +102,28 @@ test('accounts are not created before the fee account exists', async () => {
   const { net } = fakeNetwork();
   await assert.rejects(createVisitAccounts(store, net), /fee account/);
 });
+
+// ── Corrections after the review (A2b) ──────────────────────────────────────────────────────────────
+test('R1-11 two first calls at once create one fee account', async () => {
+  const store = memoryStore();
+  let n = 0;
+  const faucet: string[] = [];
+  const net: AccountsNetwork = {
+    newKeypair: async () => { const i = ++n; await new Promise(r => setTimeout(r, 5)); return { publicKey: `G-${i}`, secret: `s-${i}` }; },
+    accountExists: async () => faucet.length > 0,
+    friendbot: async pk => { faucet.push(pk); },
+    createAccounts: async () => ({ hash: 'x' }),
+  };
+  const [a, b] = await Promise.all([ensureFeeAccount(store, net), ensureFeeAccount(store, net)]);
+  assert.equal(a, b);
+  assert.deepEqual(faucet, [a]);
+});
+
+test('when the network cannot be read, a funded fee account is not blamed on the faucet, and the faucet is not called', async () => {
+  const store = memoryStore();
+  const { net, calls } = fakeNetwork();
+  await ensureFeeAccount(store, net);
+  const outage: AccountsNetwork = { ...net, accountExists: async () => { throw new Error('RPC unreachable'); } };
+  await assert.rejects(ensureFeeAccount(store, outage), (e: unknown) => !(e instanceof FaucetError) && /could not be read/.test((e as Error).message));
+  assert.equal(calls.faucet.length, 1);
+});
