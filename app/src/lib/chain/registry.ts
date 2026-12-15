@@ -58,10 +58,15 @@ export class RegistrySyncError extends Error {
 /**
  * How long a sent transaction can still land: the kit rebuilds every call after the passkey signature with a 30 s
  * validity (smart-account-kit tx-ops.js, resimulateAndAssemble), so 30 s from the send plus ledger slack.
+ * This allows the device clock to be at most 15 s ahead of the network clock.
  */
 export const TX_VALIDITY_MS = 45_000;
 
 const rootHexOf = (leaves: string[]) => (leaves.length ? fieldToHex(buildTree(leaves.map(BigInt)).root) : null);
+const conflictingReads = new WeakMap<VisitStore, { registry: string; local: string | null; remote: string | null; count: number }>();
+
+const retrySync = () => new RegistrySyncError('in-flight', 'the registry on the chain is catching up with this visit; try again in a moment');
+const restartSync = () => new RegistrySyncError('mismatch', 'the registry on the chain is not the one this visit can rebuild; restart the tour to start a new one');
 
 async function readChain<T>(p: Promise<T>): Promise<T> {
   try {
@@ -73,11 +78,11 @@ async function readChain<T>(p: Promise<T>): Promise<T> {
 
 /**
  * Makes the visit's tree the one on the chain before a new root is published. When current_root(issuer) is the root
- * of the visit's leaves, nothing to do. Otherwise it decides from the chain only what the visit did not see confirmed:
+ * of the visit's leaves, it confirms the credentials that are present. Otherwise it decides from the chain only what the visit did not see confirmed:
  * a credential whose receipt is not anchored and has no live pending entry never reached the chain and leaves the
  * visit; a revoked bit puts its leaf at 0; a leaf at 0 whose bit is not set and has no live annulment gets its leaf
- * back. What the visit saw confirmed (an issue, an annulment) is never undone by a read: a read that contradicts it
- * comes from a node behind, and the call stops to try again. A pending entry is live until TX_VALIDITY_MS after its
+ * back. A read that contradicts a confirmed issue or annulment is discarded. Two retries allow for ledger lag,
+ * and the third reading of the same conflict leads to a restart. A pending entry is live until TX_VALIDITY_MS after its
  * transaction was sent, or while its call may still send. If the roots still differ, it stops with a
  * RegistrySyncError: 'in-flight' (retry) or 'mismatch' (restart the tour). Nothing is saved until every read is done.
  * `waitingFor` is the receipt of a validation being retried: its own transaction in flight does not stop it.
@@ -99,8 +104,13 @@ export async function syncWithChain(deps: RegistryDeps, issuer: string, waitingF
   let inFlight = false;
   let waiting = false;
   let behind = false;
-  const matches = onChain === rootHexOf(v.leaves);
-  if (!matches) {
+  const localRoot = rootHexOf(v.leaves);
+  const matches = onChain === localRoot;
+  if (matches) {
+    for (const c of Object.values(v.credentials)) {
+      if (!c.confirmed && v.leaves[c.index] === leafOfCredential(c)) confirm.set(c.certificationId, 'issued');
+    }
+  } else {
     const window = deps.timeoutMs ?? ANCHOR_TIMEOUT_MS;
     const validity = deps.txValidityMs ?? TX_VALIDITY_MS;
     const now = Date.now();
@@ -121,29 +131,38 @@ export async function syncWithChain(deps: RegistryDeps, issuer: string, waitingF
       if (await readChain(chain.isRevoked(issuer, c.index))) {
         zero.add(c.index);
         if (c.confirmed !== 'revoked') confirm.set(c.certificationId, 'revoked');
+      } else if (c.confirmed === 'revoked') {
+        behind = true;
       } else if (v.leaves[c.index] === '0') {
-        if (c.confirmed === 'revoked') behind = true;
-        else if (live('revoke', c.receiptHash)) inFlight = true;
+        if (live('revoke', c.receiptHash)) inFlight = true;
         else restore.set(c.index, leafOfCredential(c));
       }
     }
   }
+  if (behind) {
+    const registry = `${deps.crewGate}:${issuer}`;
+    const prior = conflictingReads.get(store);
+    const count = prior?.registry === registry && prior.local === localRoot && prior.remote === onChain ? prior.count + 1 : 1;
+    conflictingReads.set(store, { registry, local: localRoot, remote: onChain, count });
+    throw count >= 3 ? restartSync() : retrySync();
+  }
+  conflictingReads.delete(store);
   // Every read is done: apply the decisions to the visit as it is now, keeping what other steps saved meanwhile.
   const latest = loadVisit(store);
+  if (JSON.stringify(latest.leaves) !== JSON.stringify(v.leaves) ||
+    JSON.stringify(latest.credentials) !== JSON.stringify(v.credentials)) throw retrySync();
   const credentials = { ...latest.credentials };
   for (const id of remove) delete credentials[id];
   for (const [id, state] of confirm) if (credentials[id]) credentials[id] = { ...credentials[id], confirmed: state };
   let leaves = latest.leaves.map((l, i) => (zero.has(i) ? '0' : restore.get(i) ?? l));
   let demoCrew = latest.demoCrew;
   // Nothing of the visit's registry ever reached the chain: it starts over, demo crew included.
-  if (!matches && onChain === null && Object.keys(credentials).length === 0 && !inFlight && !waiting && !behind) { leaves = []; demoCrew = []; }
+  if (!matches && onChain === null && Object.keys(credentials).length === 0 && !inFlight && !waiting) { leaves = []; demoCrew = []; }
   const pending = latest.pending.filter(p => !(p.kind === 'revoke' && landed.has(p.receiptHash!)));
   saveVisit(store, { ...latest, credentials, leaves, demoCrew, pending });
   if (matches || rootHexOf(leaves) === onChain) return;
-  if (waiting && !inFlight && !behind) return;
-  throw inFlight || behind
-    ? new RegistrySyncError('in-flight', 'the registry on the chain is catching up with this visit; try again in a moment')
-    : new RegistrySyncError('mismatch', 'the registry on the chain is not the one this visit can rebuild; restart the tour to start a new one');
+  if (waiting && !inFlight) return;
+  throw inFlight ? retrySync() : restartSync();
 }
 
 /** Takes `plan` out of the visit after nothing of it reached the chain, keeping what was saved since. */

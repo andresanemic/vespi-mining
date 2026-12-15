@@ -20,7 +20,6 @@ import type { CallPort, ContractCall, WalletPort } from './wallet';
 
 const JEFATURA = 'C' + 'J'.repeat(55);
 const CREW_GATE = 'C' + 'G'.repeat(55);
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 type Store = VisitStore & { clone(): Store };
 const memoryStore = (from?: Map<string, string>): Store => {
   const data = new Map<string, string>(from);
@@ -98,20 +97,23 @@ test('A3b-r2 one stale read of the chain does not give an annulled leaf its valu
   assert.equal(v.leaves[0], '0', 'and back in the visit');
 });
 
-test('A3b-r3 (rewritten) an issue signed late stops the next one while it can still land, and then the next one is published', async () => {
+test('a late issue keeps the next one waiting until its validity after submission ends', async t => {
+  let now = 1_000;
+  t.mock.method(Date, 'now', () => now);
   const store = visitWithJefatura();
-  requestSecret(store, 'cert-A'); requestSecret(store, 'cert-B'); requestSecret(store, 'cert-C');
-  // cert-B is sent at the end of its 30 ms call (a passkey used late) and is still valid for 60 ms after that.
-  const net = network({ lands: (c, k) => !(c.method === 'issue' && k === 2), confirm: (c, k) => (c.method === 'issue' && k === 2 ? 'TIMEOUT' : 'SUCCESS') });
-  await validate(store, net, 'cert-A');
-  await assert.rejects(validateCertification({ certificationId: 'cert-B', equipo: 'CAEX serie E', programa: 1 }, { ...deps(store, net, 30), txValidityMs: 60 }), (e: unknown) => e instanceof AnchorError && e.kind === 'timeout');
-  await sleep(40); // the 30 ms call is over, but cert-B's transaction can still land
-  const sent = net.calls.length;
-  await assert.rejects(validateCertification({ certificationId: 'cert-C', equipo: 'CAEX serie E', programa: 1 }, { ...deps(store, net, 30), txValidityMs: 60 }), (e: unknown) => e instanceof RegistrySyncError && e.kind === 'in-flight' && e.exit === 'retry');
-  assert.equal(net.calls.length, sent, 'nothing signed while cert-B may land');
-  await sleep(40); // now it cannot
-  const c = await validateCertification({ certificationId: 'cert-C', equipo: 'CAEX serie E', programa: 1 }, { ...deps(store, net, 30), txValidityMs: 60 });
-  assert.equal(c.kind, 'issued');
+  for (const id of ['cert-A', 'cert-B', 'cert-C']) requestSecret(store, id);
+  const net = network({
+    invoke: async () => { if (net.calls.length === 1) now += 90; },
+    lands: (_, n) => n !== 2,
+    confirm: (_, n) => n === 2 ? 'TIMEOUT' : 'SUCCESS',
+  });
+  await validate(store, net, 'cert-A', 100);
+  await assert.rejects(validate(store, net, 'cert-B', 100), { kind: 'timeout' });
+  now = 1_150;
+  await assert.rejects(validate(store, net, 'cert-C', 100), { kind: 'in-flight', exit: 'retry' });
+  assert.equal(net.calls.length, 2);
+  now = 1_191;
+  assert.equal((await validate(store, net, 'cert-C', 100)).kind, 'issued');
   assert.equal(net.roots.get(JEFATURA), rootOf(loadVisit(store).leaves));
 });
 
@@ -152,7 +154,9 @@ test('A3b-r5 the network going down in the middle of the reconciliation changes 
   assert.equal(leavesOf(store)[0], '0', 'and once the network is back, the annulled leaf goes to 0');
 });
 
-test('A3b-r6 while a validation may still land, the next one stops without signing and says so; once it cannot, the next one publishes without it', async () => {
+test('A3b-r6 while a validation may still land, the next one stops without signing and says so; once it cannot, the next one publishes without it', async t => {
+  let now = 1_000;
+  t.mock.method(Date, 'now', () => now);
   const store = visitWithJefatura();
   requestSecret(store, 'cert-A'); requestSecret(store, 'cert-B'); requestSecret(store, 'cert-C');
   const net = network({ lands: (c, k) => !(c.method === 'issue' && k === 2), confirm: (c, k) => (c.method === 'issue' && k === 2 ? 'TIMEOUT' : 'SUCCESS') });
@@ -161,7 +165,7 @@ test('A3b-r6 while a validation may still land, the next one stops without signi
   const sentBefore = net.calls.length;
   await assert.rejects(validate(store, net, 'cert-C', 200), (e: unknown) => e instanceof RegistrySyncError && e.kind === 'in-flight');
   assert.equal(net.calls.length, sentBefore, 'nothing signed');
-  await sleep(220);
+  now += 220;
   const c = await validate(store, net, 'cert-C', 200);
   const v = loadVisit(store);
   assert.equal(c.kind, 'issued');
@@ -186,7 +190,9 @@ test('A3b-r7 a second tab of the same visit: it follows an annulment made in the
   assert.equal(net.roots.get(JEFATURA), rootOfFirst, 'the root of the first tab is untouched');
 });
 
-test('A3b-r8 an annulment that never lands gives the leaf back once it cannot land any more, and the next root has it', async () => {
+test('A3b-r8 an annulment that never lands gives the leaf back once it cannot land any more, and the next root has it', async t => {
+  let now = 1_000;
+  t.mock.method(Date, 'now', () => now);
   const store = visitWithJefatura();
   requestSecret(store, 'cert-A'); requestSecret(store, 'cert-B');
   const net = network({ lands: c => c.method !== 'revoke', confirm: c => (c.method === 'revoke' ? 'TIMEOUT' : 'SUCCESS') });
@@ -194,7 +200,7 @@ test('A3b-r8 an annulment that never lands gives the leaf back once it cannot la
   await assert.rejects(revokeCredential('cert-A', deps(store, net, 30)), (e: unknown) => e instanceof AnchorError && e.kind === 'timeout');
   assert.equal(leavesOf(store)[0], '0');
   await assert.rejects(validate(store, net, 'cert-B', 30), (e: unknown) => e instanceof RegistrySyncError && e.kind === 'in-flight');
-  await sleep(40);
+  now += 40;
   await validate(store, net, 'cert-B', 30);
   const v = loadVisit(store);
   assert.notEqual(v.leaves[0], '0');
@@ -219,3 +225,66 @@ test('A3b-r9 chainStatus: an invented id reads none; a certification validated w
   assert.equal(v.credentials['cert-A'].receiptHash, buildStepReceipt({ step: 'validate', certificationId: 'cert-A', signer: JEFATURA, at: '2026-12-07T15:00:00Z' }).hash);
 });
 
+test('when an earlier submission lands within its window the next issue keeps both leaves', async t => {
+  let now = 1_000;
+  t.mock.method(Date, 'now', () => now);
+  const store = visitWithJefatura();
+  for (const id of ['cert-A', 'cert-B', 'cert-C']) requestSecret(store, id);
+  const net = network({ lands: (_, n) => n !== 2, confirm: (_, n) => n === 2 ? 'TIMEOUT' : 'SUCCESS' });
+  await validate(store, net, 'cert-A', 100);
+  await assert.rejects(validate(store, net, 'cert-B', 100), { kind: 'timeout' });
+  now += 50;
+  await assert.rejects(validate(store, net, 'cert-C', 100), { kind: 'in-flight' });
+  net.apply(JEFATURA, net.calls[1]);
+  assert.equal((await validate(store, net, 'cert-C', 100)).kind, 'issued');
+  const visit = loadVisit(store);
+  assert.ok(visit.credentials['cert-B']);
+  assert.equal(net.roots.get(JEFATURA), rootOf(visit.leaves));
+});
+
+test('repeated loss of a confirmed credential leads to restarting the tour', async () => {
+  const store = visitWithJefatura();
+  requestSecret(store, 'cert-A');
+  requestSecret(store, 'cert-B');
+  await validate(store, network(), 'cert-A');
+  const before = store.getItem(VISIT_KEY);
+  const fresh = network();
+  await assert.rejects(validate(store, fresh, 'cert-B'), { exit: 'retry' });
+  await assert.rejects(validate(store, fresh, 'cert-B'), { exit: 'retry' });
+  await assert.rejects(validate(store, fresh, 'cert-B'), { kind: 'mismatch', exit: 'restart-tour' });
+  assert.equal(store.getItem(VISIT_KEY), before);
+  assert.equal(fresh.calls.length, 0);
+});
+
+test('a failed root read leaves the stored visit and its confirmations untouched', async () => {
+  const store = visitWithJefatura();
+  requestSecret(store, 'cert-A');
+  const net = network();
+  await validate(store, net, 'cert-A');
+  const before = store.getItem(VISIT_KEY);
+  net.down(1);
+  await assert.rejects(syncWithChain(deps(store, net), JEFATURA), { kind: 'network' });
+  assert.equal(store.getItem(VISIT_KEY), before);
+});
+
+test('a stale read preserves a late credential and a matching root confirms it', async t => {
+  let now = 1_000;
+  t.mock.method(Date, 'now', () => now);
+  const store = visitWithJefatura();
+  for (const id of ['cert-A', 'cert-B', 'cert-C']) requestSecret(store, id);
+  const net = network({ confirm: (_, n) => n === 2 ? 'TIMEOUT' : 'SUCCESS' });
+  await validate(store, net, 'cert-A', 60);
+  await assert.rejects(validate(store, net, 'cert-B', 60), { kind: 'timeout' });
+  now += 80;
+  const before = store.getItem(VISIT_KEY);
+  assert.equal(loadVisit(store).credentials['cert-B'].confirmed, undefined);
+  net.stale.root = null;
+  net.stale.anchored = true;
+  await assert.rejects(validate(store, net, 'cert-C', 60), { kind: 'in-flight' });
+  assert.ok(store.getItem(VISIT_KEY) === before, 'the visit must retain the secret and salt of the late credential');
+  net.stale.root = undefined;
+  net.stale.anchored = false;
+  await syncWithChain(deps(store, net, 60), JEFATURA);
+  assert.equal(loadVisit(store).credentials['cert-B'].confirmed, 'issued');
+  assert.equal((await validate(store, net, 'cert-C', 60)).kind, 'issued');
+});
