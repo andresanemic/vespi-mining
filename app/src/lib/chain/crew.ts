@@ -87,7 +87,7 @@ export function crewPayments(store: VisitStore, chain: CrewNetwork, artifacts?: 
       if (month.step !== 'done') throw new Error('Finish creating the month before sending proofs');
       const handed = handedFor(store, month.periodId);
       if (handed && handed.certificationId === month.operatorId && !month.countedBy?.includes(handed.certificationId)) {
-        if (await chain.submissionCounted(month.periodId, handed.nullifier) || (await chain.root(month.issuer))?.toString() === handed.root) {
+        if (await chain.submissionCounted(month.periodId, handed.nullifier) || (await chain.root(month.issuer))?.toString() === handed.presentedRoot) {
           await submitProof(month.periodId, handed.certificationId, handed.proof, handed.nullifier);
         }
       }

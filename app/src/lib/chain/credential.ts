@@ -112,14 +112,14 @@ export function leavesWithout(v: Visit, index: number): string[] {
 
 /**
  * What the operator's device needs to prove with the credential of `certificationId` (or a demo crew member's): the
- * private inputs of the circuit and the root they hold for. Null when the visit has no such credential.
+ * private inputs of the circuit and the root they hold for. Null when the credential has no active leaf.
  */
 export function proofInputsOf(v: Visit, certificationId: string): {
   secreto: bigint; equipo: Equipo; programa: Programa; vigenteDesde: number; vigenteHasta: number; hashRecibo: bigint; sal: bigint;
   siblings: bigint[]; pathBits: number[]; root: bigint; index: number;
 } | null {
   const c = v.credentials[certificationId] ?? v.demoCrew.find(d => d.certificationId === certificationId);
-  if (!c) return null;
+  if (!c || c.confirmed === 'revoked' || v.leaves[c.index] !== leafOfCredential(c)) return null;
   const tree = buildTree(v.leaves.map(BigInt));
   const { siblings, bits } = tree.pathOf(c.index);
   return {

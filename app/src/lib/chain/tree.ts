@@ -20,6 +20,15 @@ export function fieldToHex(v: bigint): string {
   return v.toString(16).padStart(64, '0');
 }
 
+/** Reads a root from the registry's 32-byte hex form or from its decimal field representation. */
+export function parseRoot(root: bigint | string): bigint {
+  const encoded = typeof root === 'string' && /^[0-9a-f]{64}$/i.test(root) ? '0x' + root : root;
+  if (typeof encoded !== 'bigint' && !/^(0|[1-9][0-9]*|0x[0-9a-f]+)$/i.test(encoded)) throw new Error('not a field element');
+  const value = BigInt(encoded);
+  if (value < 0n || value >= FIELD) throw new Error('not a field element');
+  return value;
+}
+
 /** A new credential secret, created on the operator's device, and its commitment Poseidon(secret). */
 export function newSecret(random: (n: number) => Uint8Array = n => globalThis.crypto.getRandomValues(new Uint8Array(n))): { secret: bigint; commitment: bigint } {
   const bytes = random(32);

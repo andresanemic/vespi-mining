@@ -9,6 +9,8 @@ import { fromKernelProof, fromKernelVk, sorobanHex, toKernel, toSoroban } from '
 import type { KernelProof, KernelVk, SnarkProof, SnarkVk } from './formats';
 // @ts-expect-error Node runs these TypeScript files directly.
 import { FIELD } from './poseidon.ts';
+// @ts-expect-error Node runs these TypeScript files directly.
+import { parseRoot } from './tree.ts';
 import vkJson from './vectors/verification_key.json' with { type: 'json' };
 
 // The kernel is JavaScript with no types.
@@ -25,6 +27,7 @@ export const CIRCUIT_DIGEST = '10542be8c6ba653ef6d09456a59c5b99108819697504326d7
 /** SHA-256 of the label 'snarkjs 0.8.0 groth16.verify bn128': it names the backend; it does not certify its code. */
 export const BACKEND_DIGEST = '2e3a7268f85d0e17aead51c7c93d9e404207333a17b661b0fb876f28aa0942cc';
 
+/** The root comes from the issuer's registry, as a field value or 32-byte hex. */
 export type Expected = { root: bigint | string; equipo: number; mascara: number; fechaControl: number; contexto: bigint | string };
 export type Presentation = { proof: SnarkProof; publicSignals: string[]; nullifier: string };
 export type VerifyStatus = 'verified' | 'public_inputs_mismatch' | 'invalid_proof' | 'malformed' | 'config' | 'error';
@@ -58,7 +61,7 @@ export async function verifyPresentation(
   try {
     nullifier = decimal(input.nullifier);
     const e = input.expected;
-    expectedPublicInputs = [decimal(e.root), decimal(e.equipo), decimal(e.mascara), decimal(e.fechaControl), decimal(e.contexto), nullifier];
+    expectedPublicInputs = [parseRoot(e.root).toString(), decimal(e.equipo), decimal(e.mascara), decimal(e.fechaControl), decimal(e.contexto), nullifier];
     kernelForm = toKernel(input.proof, opts.vk ?? VK);
   } catch {
     return { status: 'malformed' };
