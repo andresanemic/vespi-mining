@@ -28,8 +28,10 @@ const PLAIN = {
   'internal-name': ['SW5zdGF3YXJkcw==', 'VGVsbHVz'],
 };
 const escape = s => s.normalize('NFC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-// A term that starts with a letter does not match inside a longer word ("explore/" is not a finding).
-const plainPattern = term => new RegExp((/^[\p{L}\p{N}]/u.test(term) ? '(?<![\\p{L}\\p{N}_])' : '') + escape(term), 'giu');
+// Every term matches anywhere, also glued to another word (a camelCase or snake_case identifier). The one
+// exception is the internal folder ending in a slash, which needs a word boundary: "explore/" is not a finding.
+const BOUNDED = new Set([decode('bG9yZS8=')]);
+const plainPattern = term => new RegExp((BOUNDED.has(term) ? '(?<![\\p{L}\\p{N}_])' : '') + escape(term), 'giu');
 
 const RULES = [];
 // The vendored kernel ships its upstream NOTICE verbatim, as Apache 2.0 requires; it carries the author's name.
@@ -40,9 +42,9 @@ for (const [cls, terms] of Object.entries(PLAIN)) for (const t of terms) {
 // The interface audit's finding code, as a whole word and in capitals (lowercase byte runs in binary keys are noise),
 // outside the lockfile (a package version contains it).
 RULES.push({ cls: 'audit', re: new RegExp('(?<![\\p{L}\\p{N}_-])' + decode('SS00') + '(?![\\p{L}\\p{N}_])', 'gu'), skip: path => path.endsWith('package-lock.json') });
-// Criterion codes of the private spec: BB- or CA- and two digits, VM- and exactly two (certificate ids have three).
-RULES.push({ cls: 'criterion-code', re: /(?<![\p{L}\p{N}_])(?:BB|CA)-\d{2}/gu });
-RULES.push({ cls: 'criterion-code', re: /(?<![\p{L}\p{N}_])VM-\d{2}(?!\d)/gu });
+// Criterion codes of the private spec, in any case: BB- or CA- and two digits, VM- and exactly two (certificate ids have three).
+RULES.push({ cls: 'criterion-code', re: /(?<![\p{L}\p{N}_])(?:BB|CA)-\d{2}/giu });
+RULES.push({ cls: 'criterion-code', re: /(?<![\p{L}\p{N}_])VM-\d{2}(?!\d)/giu });
 // A Stellar secret seed: S and 55 base32 characters.
 RULES.push({ cls: 'secret', re: /(?<![A-Z2-7])S[A-Z2-7]{55}(?![A-Z2-7])/g });
 // The Trustless Work key names (with or without _V2) anywhere but right after `process.env.`.

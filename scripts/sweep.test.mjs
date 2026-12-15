@@ -77,3 +77,26 @@ test('--extra adds terms from a file, without case', () => {
     assert.equal(count(findings, 'extra', f => f.text === absent), 0);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a term glued to another word and a lowercase criterion code are findings; explore/ and a certificate id are not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sweep-glued-'));
+  try {
+    // Built at run time, so that this file holds none of the terms it seeds.
+    const name = Buffer.from('VGVsbHVz', 'base64').toString('utf8');
+    const codes = [['bb', '34'], ['ca', '07'], ['vm', '12']].map(c => c.join('-'));
+    const lines = [
+      `const logo${name} = 1;`,
+      `const foto_${name.toLowerCase()} = 2;`,
+      `// ${codes.join(' and ')}`,
+      `import x from './explore/index.ts'; // ${['vm', '123'].join('-')} is a certificate id`,
+    ];
+    writeFileSync(join(dir, 'glued.ts'), lines.join('\n'));
+    spawnSync('git', ['init', '-q'], { cwd: dir });
+    spawnSync('git', ['add', 'glued.ts'], { cwd: dir });
+    const { status, findings } = runIn(dir);
+    assert.equal(status, 1);
+    assert.deepEqual(findings.filter(f => f.cls === 'internal-name').map(f => f.place), ['glued.ts:1', 'glued.ts:2']);
+    assert.deepEqual(findings.filter(f => f.cls === 'criterion-code').map(f => f.text).sort(), codes);
+    assert.equal(findings.filter(f => f.place === 'glued.ts:4').length, 0, 'explore/ and a three-digit certificate id are not findings');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
