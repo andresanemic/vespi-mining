@@ -32,6 +32,19 @@ test('each vendored file matches the SHA-256 of commit 77bceb0', () => {
   assert.notEqual(sha256(withoutProvenance('receipt.js')), TIP_RECEIPT, 'receipt.js was copied from the tip');
 });
 
+// LICENSE and NOTICE are copied whole, with no provenance lines; digests from `git show 77bceb0:<file> | sha256sum`.
+const PINNED_LEGAL: Record<string, string> = {
+  LICENSE: '73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68',
+  NOTICE: 'd99368a86475d17dd3a518b3153a8d3b63e20c805974874bfc6439e992aa910f',
+};
+
+test('LICENSE and NOTICE match the SHA-256 of commit 77bceb0', () => {
+  for (const [file, digest] of Object.entries(PINNED_LEGAL)) {
+    const bytes = readFileSync(new URL(file, folder));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), digest, `${file} is not the 77bceb0 copy`);
+  }
+});
+
 test('buildReceipt and createZkVerifier load', () => {
   const require = createRequire(import.meta.url);
   const { buildReceipt, computeDigest, verifyReceipt } = require('./receipt.js');

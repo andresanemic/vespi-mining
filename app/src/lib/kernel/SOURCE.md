@@ -17,4 +17,4 @@ Each file opens with three comment lines that say where it comes from; the diges
 
 ## License
 
-The kernel is licensed under the Apache License, Version 2.0. Its upstream `LICENSE` and `NOTICE` files, from the same commit `77bceb0`, are copied verbatim next to this file.
+The kernel is licensed under the Apache License, Version 2.0. Its upstream `LICENSE` and `NOTICE` files, from the same commit `77bceb0`, are copied verbatim next to this file. `kernel.test.ts` compares them with their digests at that commit (`LICENSE` `73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68`, `NOTICE` `d99368a86475d17dd3a518b3153a8d3b63e20c805974874bfc6439e992aa910f`), and `.gitattributes` keeps them with LF line endings too.
