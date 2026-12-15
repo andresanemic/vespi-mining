@@ -37,7 +37,10 @@ export type Visit = {
   leaves: string[]; // tree leaves in order; a revoked leaf is "0"
   month?: Month;
   pending: PendingTx[];
+  /** Proofs the operator handed to her contractor, by period id: the proof (snarkjs JSON), its signals and nullifier. */
+  presentations?: Record<string, Handed>;
 };
+export type Handed = { certificationId: string; proof: string; publicSignals: string[]; nullifier: string; root: string; at: number };
 
 /** The subset of the Web Storage API the visit needs (sessionStorage in the browser). */
 export type VisitStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -121,6 +124,10 @@ const visit = (v: unknown): Visit => {
     leaves: arr(o.leaves).map(str),
     month: o.month === undefined ? undefined : month(o.month),
     pending: arr(o.pending).map(pendingTx),
+    presentations: o.presentations === undefined ? undefined : Object.fromEntries(Object.entries(obj(o.presentations)).map(([k, h]) => {
+      const oh = obj(h);
+      return [k, { certificationId: str(oh.certificationId), proof: str(oh.proof), publicSignals: arr(oh.publicSignals).map(str), nullifier: str(oh.nullifier), root: str(oh.root), at: int(oh.at) }];
+    })),
   });
 };
 
