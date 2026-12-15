@@ -193,6 +193,12 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
     });
     return true;
   };
+  /** Completes the record of every passkey of `contractId` that has its deployment hash but not its birth. */
+  const completeRecords = async (contractId: string) => {
+    for (const c of await (await kitStorage()).getByContract(contractId)) {
+      if (!c.creationTransactionHash && c.deploymentTransactionHash) await recordBirth(c.credentialId, c.deploymentTransactionHash);
+    }
+  };
   const kitFor = (role: Role) => {
     if (!kits.has(role)) {
       kits.set(role, (async () => {
@@ -255,15 +261,14 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
         throw e;
       }
       // Deployed. A record left without its birth (the page was reloaded while the deployment was on its
-      // way) is completed now, or the kit would refuse to sign with this wallet.
-      for (const c of await (await kitStorage()).getByContract(contractId)) {
-        if (!c.creationTransactionHash && c.deploymentTransactionHash) await recordBirth(c.credentialId, c.deploymentTransactionHash);
-      }
+      // way) is completed now, or the kit would refuse to sign with this wallet; signAnchor tries again.
+      await completeRecords(contractId).catch(() => {});
       return true;
     },
     async signAnchor(role, wallet, receiptHash, sent) {
       const kit = await kitFor(role);
       if (kit.contractId !== wallet.contractId) {
+        await completeRecords(wallet.contractId);
         await kit.connectWallet({ contractId: wallet.contractId, credentialId: wallet.credentialId });
       }
       const { Address, contract, xdr } = await import('@stellar/stellar-sdk');
