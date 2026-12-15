@@ -48,6 +48,12 @@ export function buildStepReceipt(input: StepInput): { receipt: StepReceipt; hash
     decidedBy: input.signer,
     at: input.at,
   });
+  // The kernel drops a value it will not keep (over 512 characters) instead of failing; a hash that
+  // left a field out would anchor something other than what was signed, so it is refused here.
+  const kept = { step: receipt.action, certificationId: receipt.operation?.id, signer: receipt.decidedBy, at: receipt.at };
+  for (const k of ['step', 'certificationId', 'signer', 'at'] as const) {
+    if (kept[k] !== input[k]) throw new Error(`step receipt cannot keep ${k}: the value is longer than the receipt allows`);
+  }
   return { receipt, hash: receipt.digest };
 }
 

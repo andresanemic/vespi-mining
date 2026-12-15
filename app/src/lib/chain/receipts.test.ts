@@ -46,3 +46,23 @@ test('changing any field changes the hash', () => {
 test('a step outside request, certify and validate is refused', () => {
   assert.throws(() => buildStepReceipt({ ...input, step: 'approve' as never }), /step/);
 });
+
+// ── Corrections after the review (A2b) ──────────────────────────────────────────────────────────────
+test('no field is left out of the hash: a value the kernel would drop is refused, not truncated', () => {
+  assert.throws(() => buildStepReceipt({ ...input, certificationId: 'a'.repeat(513) }), /certificationId/);
+  assert.throws(() => buildStepReceipt({ ...input, signer: 'C' + 'A'.repeat(520) }), /signer/);
+  // The kernel keeps `at` whole at any length, so it is never left out of the hash.
+  assert.equal(stepFields(buildStepReceipt({ ...input, at: '2'.repeat(600) }).receipt)?.at, '2'.repeat(600));
+  // At the limit the kernel still keeps the value, and it is accepted.
+  assert.ok(buildStepReceipt({ ...input, certificationId: 'a'.repeat(512) }).hash);
+});
+
+test("the receipt of a step carries none of the mock people's data", async () => {
+  // @ts-expect-error Node runs these TypeScript files directly.
+  const fixtures = await import('../lab/minera-fixtures.ts');
+  const people = [fixtures.operador, fixtures.instructor, fixtures.jefatura, ...(fixtures.alumnos ?? [])].filter(Boolean) as Record<string, unknown>[];
+  const personal = people.flatMap(p => Object.entries(p).filter(([k, v]) => typeof v === 'string' && !['id', 'rol'].includes(k) && (v as string).length > 2).map(([, v]) => v as string));
+  assert.ok(personal.length > 3);
+  const bytes = JSON.stringify(buildStepReceipt({ ...input, certificationId: 'certificado-001' }).receipt);
+  for (const s of personal) assert.ok(!bytes.includes(s), s);
+});
