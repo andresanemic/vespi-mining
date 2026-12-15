@@ -162,6 +162,12 @@ export type KitStorage = {
   clearSession(): Promise<void>;
 };
 
+/** The part of the kit's credential records the port completes. */
+type KitCredentials = {
+  getByContract(contractId: string): Promise<{ credentialId: string; creationTransactionHash?: string; deploymentTransactionHash?: string }[]>;
+  update(credentialId: string, updates: Record<string, unknown>): Promise<void>;
+};
+
 /** The real port: one Smart Account Kit per role, paid by the visit's fee account. Browser only. */
 export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
   type Kit = import('smart-account-kit').SmartAccountKit;
@@ -170,6 +176,23 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
   // network accepts it, before the kit's own confirmation polling (about 10 s) ends, and tells a refused send
   // (status ERROR, which the kit also returns with a hash) from a sent one.
   const sentHooks = new Map<Role, (hash: string) => void>();
+  // One IndexedDB storage for every role's kit: the passkey records of the visit live there.
+  let storage: Promise<KitCredentials> | undefined;
+  const kitStorage = () => (storage ??= import('smart-account-kit').then(m => new m.IndexedDBStorage() as unknown as KitCredentials));
+  /**
+   * Completes the kit's record of a wallet whose deployment `txHash` confirmed: the creation transaction and
+   * ledger are what the kit needs to sign with it later (it checks them against the chain itself). False while
+   * the transaction is not confirmed.
+   */
+  const recordBirth = async (credentialId: string, txHash: string): Promise<boolean> => {
+    const { rpc } = await import('@stellar/stellar-sdk');
+    const r = await new rpc.Server(cfg.rpcUrl).getTransaction(txHash);
+    if (r.status !== 'SUCCESS') return false;
+    await (await kitStorage()).update(credentialId, {
+      deploymentStatus: 'deployed', deploymentError: undefined, deploymentTransactionHash: txHash, creationTransactionHash: txHash, creationLedger: r.ledger,
+    });
+    return true;
+  };
   const kitFor = (role: Role) => {
     if (!kits.has(role)) {
       kits.set(role, (async () => {
@@ -180,14 +203,15 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
           accountWasmHash: cfg.accountWasmHash,
           webauthnVerifierAddress: cfg.webauthnVerifierAddress,
           deployerSecret: feeSecret,
-          storage: new IndexedDBStorage(),
+          storage: (await kitStorage()) as unknown as InstanceType<typeof IndexedDBStorage>,
           indexerUrl: false,
         });
         const rpcClient = kit.rpc as unknown as { sendTransaction(tx: unknown): Promise<{ status: string; hash: string }> };
         const send = rpcClient.sendTransaction.bind(rpcClient);
         rpcClient.sendTransaction = async (tx: unknown) => {
           const r = await send(tx);
-          if (r.status !== 'ERROR' && r.hash) sentHooks.get(role)?.(r.hash);
+          // PENDING (accepted) or DUPLICATE (already accepted); ERROR and TRY_AGAIN_LATER were not accepted.
+          if ((r.status === 'PENDING' || r.status === 'DUPLICATE') && r.hash) sentHooks.get(role)?.(r.hash);
           return r;
         };
         return kit;
@@ -198,34 +222,44 @@ export function kitWalletPort(cfg: KitConfig, feeSecret: string): WalletPort {
   return {
     async create(role, onCreated) {
       const kit = await kitFor(role);
-      // The passkey first, without sending: its address is known now and goes into the visit before the
-      // deployment leaves, so a reload during the kit's wait finds it.
+      // The passkey and the signed deployment first, without sending (the kit records the wallet's birth
+      // data now). The address goes into the visit and the deployment's hash into the kit's record before the
+      // deployment leaves, so a reload during the wait finds the wallet and can still complete its record.
       const r = await kit.createWallet(cfg.appName, role, { autoSubmit: false });
+      if (!r.signedTransaction) throw new Error('the kit returned no signed wallet deployment');
+      const { TransactionBuilder } = await import('@stellar/stellar-sdk');
+      const tx = TransactionBuilder.fromXDR(r.signedTransaction, cfg.networkPassphrase);
+      const deployHash = Array.from(tx.hash(), (b: number) => b.toString(16).padStart(2, '0')).join('');
+      await (await kitStorage()).update(r.credentialId, { deploymentTransactionHash: deployHash });
       const wallet = { contractId: r.contractId, credentialId: r.credentialId };
       onCreated?.(wallet);
-      let accepted: string | null = null;
-      sentHooks.set(role, (h) => { accepted = h; });
-      try {
-        const d = await kit.credentials.deploy(r.credentialId, { autoSubmit: true });
-        const res = (d.submitResult ?? { success: false }) as KitResult;
-        // Sent but not seen yet: ensureWallet waits for it. Refused or not sent: this throws.
-        sentHashOf(res, accepted);
-        return { ...wallet, deployed: res.success };
-      } finally {
-        sentHooks.delete(role);
+      const sent = await (kit.rpc as unknown as { sendTransaction(t: unknown): Promise<{ status: string; hash?: string }> }).sendTransaction(tx);
+      if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
+        throw new Error('nothing was sent', { cause: new Error(`the network did not accept the wallet deployment (${sent.status})`) });
       }
+      // About the kit's own wait (10 reads); past it, ensureWallet keeps waiting up to its 60 s.
+      for (let i = 0; i < 10; i++) {
+        if (await recordBirth(r.credentialId, deployHash).catch(() => false)) return { ...wallet, deployed: true };
+        await new Promise(ok => setTimeout(ok, 1_000));
+      }
+      return { ...wallet, deployed: false };
     },
     async isDeployed(contractId) {
       const { rpc } = await import('@stellar/stellar-sdk');
       try {
         await new rpc.Server(cfg.rpcUrl).getContractWasmByContractId(contractId);
-        return true;
       } catch (e) {
         // The SDK rejects with { code: 404 } when the network answers that the contract does not exist;
         // anything else is a network that could not be read, and says so.
         if ((e as { code?: number } | null)?.code === 404) return false;
         throw e;
       }
+      // Deployed. A record left without its birth (the page was reloaded while the deployment was on its
+      // way) is completed now, or the kit would refuse to sign with this wallet.
+      for (const c of await (await kitStorage()).getByContract(contractId)) {
+        if (!c.creationTransactionHash && c.deploymentTransactionHash) await recordBirth(c.credentialId, c.deploymentTransactionHash);
+      }
+      return true;
     },
     async signAnchor(role, wallet, receiptHash, sent) {
       const kit = await kitFor(role);
