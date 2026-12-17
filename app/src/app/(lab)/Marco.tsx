@@ -16,7 +16,7 @@ import { alDia } from '@/lib/lab/v2/indicadores';
 import { FECHA_MAQUETA } from '@/lib/lab/v2/datos';
 import { estiloEscena } from './comun/escena';
 import Hoja from './Hoja';
-import SelectorIdioma, { IdiomaEnPanel } from './comun/SelectorIdioma';
+import IdiomaEnPanel from './comun/SelectorIdioma';
 import { NOMBRE_ROL, useMaqueta, useReiniciar } from './useMaqueta';
 import { reiniciarVisita } from './comun/firmas';
 
@@ -123,7 +123,7 @@ function MenuPildora() {
   </>;
 }
 
-function Preferencias({ idioma }: { idioma: boolean }) {
+function Preferencias() {
   const lang = useLang();
   const panel = useRef<HTMLDetailsElement>(null);
   useCerrarAlTocarFuera(panel);
@@ -135,22 +135,20 @@ function Preferencias({ idioma }: { idioma: boolean }) {
     <summary aria-label={COPY[lang].apariencia}><SlidersHorizontal aria-hidden="true" size={21} /></summary>
     <div className="v-preferencias-panel">
       <ThemeSwitch lang={lang} />
-      {/* Under 375 px the language moves here: the header has no room next to the role pill. */}
-      {idioma && <IdiomaEnPanel />}
+      <IdiomaEnPanel />
     </div>
   </details>;
 }
 
 export function Cabecera({ conPildora = true }: { conPildora?: boolean }) {
   const t = COPY[useLang()];
-  return <header className="v-top m2-top" data-con-pildora={conPildora || undefined}>
+  return <header className="v-top m2-top">
     <span className="v-brand m2-marca" role="img" aria-label={t.marca}>
       <span className="contributions-wordmark" aria-hidden="true"><span>{t.palabraMarca}</span></span>
     </span>
     <div className="v-top-controles">
-      <SelectorIdioma />
       {conPildora && <MenuPildora />}
-      <Preferencias idioma={conPildora} />
+      <Preferencias />
     </div>
   </header>;
 }

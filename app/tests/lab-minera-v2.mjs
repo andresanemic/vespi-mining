@@ -150,9 +150,9 @@ async function captura(pagina, nombre) {
 caso('sin rol en la URL aparece el ingreso; ?rol=admin también', [390, 1440], async (pagina, origen) => {
   await abrir(pagina, origen);
   await pagina.getByRole('heading', { name: 'Vespi Minería' }).waitFor();
-  assert.ok(await pagina.getByRole('button', { name: 'Enviar código' }).isVisible());
+  assert.ok(await pagina.getByRole('button', { name: 'Entrar a la demo' }).isVisible());
   await abrir(pagina, origen, '?rol=admin');
-  assert.ok(await pagina.getByLabel('Correo').isVisible());
+  assert.ok(await pagina.getByRole('button', { name: 'Entrar a la demo' }).isVisible());
 });
 
 // The app lives at the site root, and the retired hidden route no longer exists.
@@ -160,28 +160,16 @@ caso('root serves the sign-in at /', [390], async (pagina, origen) => {
   await pagina.goto(origen + '/');
   await pagina.locator('[data-maqueta-lista]').waitFor();
   assert.equal(new URL(pagina.url()).pathname, '/', 'the final address is /');
-  assert.ok(await pagina.getByLabel('Correo').isVisible(), 'the sign-in is on screen');
+  assert.ok(await pagina.getByRole('button', { name: 'Entrar a la demo' }).isVisible(), 'the sign-in is on screen');
 });
 caso('the old hidden route answers 404', [390], async (pagina, origen) => {
   const respuesta = await pagina.request.get(origen + rutaVieja, { maxRedirects: 0 });
   assert.equal(respuesta.status(), 404);
 }, soloChromium('reads the HTTP status of a retired address, not the screen'));
 
-caso('el código acepta «123 456» pegado y deja seis dígitos; tras el correo aparece «Usar otro correo», alineado con «Entrar» en escritorio', [390, 1440], async (pagina, origen, ancho) => {
+caso('la demo abre el selector de rol directamente', [390, 1440], async (pagina, origen) => {
   await abrir(pagina, origen);
-  await pagina.getByLabel('Correo').fill('persona@ejemplo.cl');
-  await pagina.getByRole('button', { name: 'Enviar código' }).click();
-  await pagina.getByRole('button', { name: 'Usar otro correo' }).waitFor();
-  if (ancho > 900) {
-    const [entrar, otro] = await Promise.all(['Entrar', 'Usar otro correo'].map(n => pagina.getByRole('button', { name: n }).boundingBox()));
-    assert.ok(Math.abs((entrar.y + entrar.height / 2) - (otro.y + otro.height / 2)) <= 2, `«Entrar» y «Usar otro correo» en la misma línea: ${JSON.stringify([entrar, otro])}`);
-  }
-  const codigo = pagina.getByLabel('Código');
-  await codigo.fill('123 456');
-  assert.equal(await codigo.inputValue(), '123456');
-  await codigo.fill('123-4567');
-  assert.equal(await codigo.inputValue(), '123456');
-  await pagina.getByRole('button', { name: 'Entrar' }).click();
+  await pagina.getByRole('button', { name: 'Entrar a la demo' }).click();
   await pagina.getByRole('button', { name: /Operador/ }).waitFor();
   await sinAxeGrave(pagina, 'ingreso');
 });
@@ -2277,8 +2265,8 @@ caso('forma: el ingreso tiene el campo y el botón dentro de su ventana, sin div
   assert.ok(s.ancho <= 480, 'angosta: ' + s.ancho);
   // Lo que se ve detrás del título es papel, no la escena: se mide el píxel pintado.
   await contrasteDe(pagina, ancho > 900 ? '.v-app.m2.m2-ingreso .v-main' : '.m2-ingreso-tarjeta', 'el ingreso, ' + ancho);
-  assert.equal(await superficie.getByLabel('Correo').count(), 1);
-  assert.equal(await superficie.getByRole('button', { name: 'Enviar código' }).count(), 1);
+  assert.equal(await superficie.locator('input').count(), 0);
+  assert.equal(await superficie.getByRole('button', { name: 'Entrar a la demo' }).count(), 1);
   const pie = pagina.locator('.m2-ingreso-pie');
   assert.equal(await pie.evaluate(n => parseFloat(getComputedStyle(n).borderTopWidth)), 0, 'sin divisor sobre el pie');
   assert.equal(await pie.getByRole('link').count(), 1, 'un solo enlace: verificar un certificado');
@@ -3255,13 +3243,7 @@ casoSafari('safari: el ingreso se ve entero y desplaza, de día y de noche, tamb
     await todoSeAlcanza(pagina, `ingreso (${tema})`);
     await captura(pagina, `safari-ingreso-${tema}`);
   }
-  await pagina.getByLabel('Correo').fill('persona@ejemplo.cl');
-  await pagina.getByRole('button', { name: 'Enviar código' }).click();
-  await pagina.getByLabel(/Código/).waitFor();
-  await todoSeAlcanza(pagina, 'ingreso, paso del código');
-  // «Ver como»: con el código, la elección del rol, que también se alcanza entera, y el rol elegido abre su Inicio.
-  await pagina.getByLabel(/Código/).fill('123456');
-  await pagina.getByRole('button', { name: 'Entrar' }).click();
+  await pagina.getByRole('button', { name: 'Entrar a la demo' }).click();
   await pagina.getByRole('button', { name: /Operador/ }).waitFor();
   await todoSeAlcanza(pagina, 'ingreso, elegir el rol');
   await pagina.getByRole('button', { name: /Operador/ }).click();

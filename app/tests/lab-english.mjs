@@ -348,13 +348,13 @@ caso('(a) in es-CL the first paint shows no English', [390], async (pagina, orig
     const cruda = await contexto.newPage();
     await cruda.goto(origen + '/');
     const texto = await cruda.locator('body').innerText();
-    assert.match(texto, /Enviar código/, 'the Spanish sign-in is painted');
-    assert.doesNotMatch(texto, /Send code|Email|Verify a certificate/, 'no English in the first paint');
+    assert.match(texto, /Entrar a la demo/, 'the Spanish sign-in is painted');
+    assert.doesNotMatch(texto, /Enter the demo|Email|Verify a certificate/, 'no English in the first paint');
     assert.equal(await cruda.title(), 'Vespi Minería');
     await cruda.goto(origen + '/?rol=operador');
     assert.doesNotMatch(await cruda.locator('body').innerText(), /\b(Home|Permissions|Training|Profile)\b/, 'no English tabs in the first paint');
     await cruda.goto(origen + '/?lang=en');
-    assert.match(await cruda.locator('body').innerText(), /Send code/, 'with ?lang=en the first paint is English');
+    assert.match(await cruda.locator('body').innerText(), /Enter the demo/, 'with ?lang=en the first paint is English');
   } finally { await contexto.close(); }
 }, soloChromium('reads the server HTML with scripts off; the engine does not change what the server sends'));
 
@@ -362,20 +362,11 @@ caso("(a) the language selector's accessible name matches its label in both lang
   for (const [lang, etiqueta] of [['es', 'English'], ['en', 'Español']]) {
     for (const query of [`lang=${lang}`, `lang=${lang}&rol=operador`]) {
       await abrir(pagina, origen, query);
-      const enCabecera = pagina.locator('.m2-top .v-top-controles > .m2-idioma-texto');
-      const conPildora = query.includes('rol=');
-      if (ancho < 375 && conPildora) {
-        assert.ok(!(await enCabecera.isVisible()), 'under 375 px the header has no room: the selector is not there');
-        await pagina.locator('.m2-preferencias summary').click();
-        const opcion = pagina.getByRole('radio', { name: etiqueta });
-        assert.ok(await opcion.isVisible(), `under 375 px the appearance panel offers «${etiqueta}»`);
-        continue;
-      }
-      assert.ok(await enCabecera.isVisible(), `${query}: the selector is in the header`);
-      assert.equal((await enCabecera.innerText()).trim(), etiqueta, `${query}: it names the other language`);
-      assert.ok(await pagina.getByRole('button', { name: etiqueta, exact: true }).isVisible(), `${query}: its accessible name is «${etiqueta}»`);
-      const alto = (await enCabecera.boundingBox()).height;
-      assert.ok(alto >= 44, `${query}: 44 px target (${alto})`);
+      const preferencias = pagina.locator('.m2-preferencias summary');
+      assert.ok(await preferencias.isVisible());
+      assert.ok((await preferencias.boundingBox()).height >= 44);
+      await preferencias.click();
+      assert.ok(await pagina.getByRole('radio', { name: etiqueta }).isVisible());
     }
   }
 });
@@ -389,8 +380,8 @@ caso('(a) switching language changes the text and keeps the visit', [390, 1440],
   assert.ok(antes, 'the visit has state');
   const pestana = pagina.locator('a[data-seccion="inicio"]:visible').first();
   const tituloEs = (await pestana.innerText()).trim();
-  if (ancho < 375) { await pagina.locator('.m2-preferencias summary').click(); await pagina.getByRole('radio', { name: 'English' }).check(); }
-  else await pagina.locator('.m2-top .m2-idioma-texto').click();
+  await pagina.locator('.m2-preferencias summary').click();
+  await pagina.getByRole('radio', { name: 'English' }).check();
   await pagina.waitForFunction(() => document.documentElement.lang === 'en');
   const tituloEn = (await pestana.innerText()).trim();
   assert.equal(tituloEs, 'Inicio');
@@ -407,7 +398,8 @@ caso('(a) a language switch made in another tab also sets <html lang> in this on
   try {
     await abrir(otra, origen, '?rol=operador');
     assert.equal(await otra.evaluate(() => document.documentElement.lang), 'es');
-    await pagina.locator('.m2-top .m2-idioma-texto').click();
+    await pagina.locator('.m2-preferencias summary').click();
+    await pagina.getByRole('radio', { name: 'English' }).check();
     await pagina.waitForFunction(() => document.documentElement.lang === 'en');
     await otra.locator('a[data-seccion="inicio"]:visible', { hasText: 'Home' }).first().waitFor();
     assert.equal(await otra.evaluate(() => document.documentElement.lang), 'en', 'the other tab reads English and says so to a screen reader');
@@ -422,11 +414,11 @@ caso('(a) with a saved language and no cookie, no other language is ever painted
   await pagina.addInitScript(() => {
     new MutationObserver(() => {
       if (getComputedStyle(document.documentElement).visibility === 'hidden') return;
-      if (/Send code/.test(document.body?.innerText ?? '')) sessionStorage.setItem('__inglesPintado', '1');
+      if (/Enter the demo/.test(document.body?.innerText ?? '')) sessionStorage.setItem('__inglesPintado', '1');
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
   await pagina.goto(origen + '/');
-  await pagina.getByRole('button', { name: 'Enviar código' }).waitFor();
+  await pagina.getByRole('button', { name: 'Entrar a la demo' }).waitFor();
   assert.equal(await pagina.evaluate(() => sessionStorage.getItem('__inglesPintado')), null, 'the English sign-in was never painted');
   assert.ok((await pagina.context().cookies()).some(c => c.name === 'vespi-lang' && c.value === 'es'), 'the saved language is in the cookie again');
 }, soloChromium('the first paint is decided by the server and an inline script; the engine does not change either'));
