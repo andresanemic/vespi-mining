@@ -1,4 +1,4 @@
-// Use an app served on localhost and the audit contracts. Each run creates fresh testnet wallets.
+// Each run uses the audit contracts and fresh testnet wallets. --payment also exercises the escrow and revocation.
 import assert from 'node:assert/strict';
 import { chromium, devices, webkit } from 'playwright';
 
@@ -108,6 +108,50 @@ async function check(page, id, engine) {
   console.log(`PASS ${engine} · ${await confirmation.getAttribute('data-proof-ms')} ms · kernel and audit contract · ${requests.length} requests checked`);
 }
 
+async function payAndRevoke(page, id) {
+  const monthOf = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).month, visitKey);
+  await open(page, 'rol=mandante&seccion=pagos');
+  await page.getByRole('button', { name: 'Set crew slots' }).click();
+  await sheet(page).getByLabel('Equipment', { exact: true }).selectOption('1');
+  await sheet(page).getByLabel('Number of slots').fill('3');
+  for (const checkbox of await sheet(page).getByRole('checkbox').all()) await checkbox.check();
+  await sheet(page).getByRole('button', { name: 'Create and fund the month' }).click();
+  await page.waitForFunction(key => JSON.parse(sessionStorage.getItem(key))?.month?.step === 'done',
+    visitKey, { timeout: 150_000 }).catch(async error => {
+      throw new Error('Testnet escrow did not open: ' + await sheet(page).innerText(), { cause: error });
+    });
+  assert.equal((await monthOf()).counted, 2);
+
+  await open(page, 'rol=operador&seccion=autorizaciones&detalle=proof:' + id);
+  await sheet(page).getByRole('button', { name: 'Generate proof', exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Hand to the contractor' }).click({ timeout: 60_000 });
+  await sheet(page).getByText(/You handed your proof/).waitFor();
+
+  await open(page, 'rol=contratista&seccion=dotacion');
+  await page.getByRole('button', { name: 'Send proofs' }).click();
+  await page.waitForFunction(key => JSON.parse(sessionStorage.getItem(key))?.month?.approved === true,
+    visitKey, { timeout: 120_000 });
+  assert.equal((await monthOf()).counted, 3);
+
+  await open(page, 'rol=mandante&seccion=pagos');
+  await page.getByRole('button', { name: 'Release 100 XLM' }).click();
+  await page.getByText('The December payment was released.').waitFor({ timeout: 120_000 });
+  const { releaseTx, released } = await monthOf();
+  assert.equal(released, true);
+  assert.match(releaseTx, /^[a-f0-9]{64}$/);
+  console.log('Audit escrow released 100 testnet XLM · ' + releaseTx);
+
+  await open(page, 'rol=jefatura&seccion=validar&detalle=revisar:' + id);
+  await sheet(page).getByRole('button', { name: 'Revoke', exact: true }).click();
+  await sheet(page).getByLabel('Reason', { exact: true }).fill('Testnet workflow check.');
+  await sheet(page).getByRole('button', { name: 'Revoke certification' }).click();
+  await sheet(page).locator('[data-revisar-firma]').click();
+  await sheet(page).getByText('Revoked on chain. This certificate’s proof no longer passes.').waitFor({ timeout: 120_000 });
+  await open(page, 'rol=operador&seccion=autorizaciones&detalle=proof:' + id);
+  await sheet(page).locator('[data-proof-state="revoked"]').waitFor({ state: 'attached' });
+  console.log('Audit credential revoked · proof is no longer available');
+}
+
 const chrome = await chromium.launch();
 try {
   const context = await chrome.newContext();
@@ -136,4 +180,5 @@ try {
     }, { fixture, contracts });
     await check(await mobile.newPage(), id, 'WebKit iPhone 13 mini');
   } finally { await safari.close(); }
+  if (process.argv.includes('--payment')) await payAndRevoke(page, id);
 } finally { await chrome.close(); }

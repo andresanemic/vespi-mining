@@ -15,6 +15,7 @@ import { useMaqueta } from '../useMaqueta';
 import { useLang, type Lang } from '@/lib/i18n';
 import { etiqueta } from '@/lib/lab/v2/etiquetas';
 import { EQUIPOS } from '@/lib/chain/catalog';
+import { useRegistroFirmas } from './firmas';
 
 type Pedido = { programa: Programa; equipo: string; tema: string };
 
@@ -27,6 +28,8 @@ const es = {
   quienVe: 'Ven esta firma tú, tu instructor y la jefatura de tu área.', boton: 'Firmar y enviar',
   recibira: (quien: string) => <>Tu instructor, {quien}, recibirá la solicitud.</>, revisar: 'Revisar antes de firmar',
   equipmentGuide: 'Para recibir una credencial, escribe uno de estos equipos',
+  pedidoEnEspera: 'Un pedido anterior sigue esperando confirmación.',
+  despues: 'Podrás firmar este pedido cuando termine el anterior.',
 };
 const en: typeof es = {
   yaTienes: 'You already have an open request', hay: (programa: string, equipo: string) => <>There is an open request for {programa} on {equipo}. No new one is created.</>,
@@ -37,11 +40,14 @@ const en: typeof es = {
   quienVe: 'You, your instructor and your area’s supervisor see this signature.', boton: 'Sign and send',
   recibira: (quien: string) => <>Your instructor, {quien}, will receive the request.</>, revisar: 'Review before signing',
   equipmentGuide: 'To receive a credential, enter one of these equipment names',
+  pedidoEnEspera: 'An earlier request is still waiting for confirmation.',
+  despues: 'You can sign this request once the previous one finishes.',
 };
 const COPY: Record<Lang, typeof es> = { es, en };
 
 export default function SolicitarEvaluacion({ renovar, onCerrar }: { renovar?: string; onCerrar: () => void }) {
   const { estado, personaId, abrir, aMano } = useMaqueta();
+  const { enCurso } = useRegistroFirmas();
   const anterior = renovar ? buscarCertificado(estado, renovar) : null;
   const [pedido, setPedido] = useState<Pedido | null>(anterior ? { programa: anterior.programa, equipo: anterior.equipo, tema: anterior.tema } : null);
   // El pedido abierto se mira al armar el pedido, no después de firmar: el recién creado no es un duplicado.
@@ -56,6 +62,15 @@ export default function SolicitarEvaluacion({ renovar, onCerrar }: { renovar?: s
     if (duplicado) return <Hoja titulo={t.yaTienes} animar onCerrar={onCerrar}>
       <p>{t.hay(pedido.programa, eq(pedido.equipo))}</p>
       <button type="button" className="mobile-action" onClick={() => abrir('certificado:' + duplicado)}>{t.verAbierto}</button>
+    </Hoja>;
+    const pendiente = enCurso.find(firma => firma.rol === 'operador' && firma.paso === 'request')?.accion;
+    const esElMismo = anterior
+      ? pendiente?.tipo === 'renovar' && pendiente.reciboId === anterior.id
+      : pendiente?.tipo === 'pedir' && pendiente.programa === pedido.programa &&
+        pendiente.equipo === pedido.equipo && pendiente.tema === pedido.tema;
+    if (pendiente && !esElMismo) return <Hoja titulo={anterior ? t.renovar : t.solicitar} animar onCerrar={onCerrar}>
+      <p role="status">{t.pedidoEnEspera}</p>
+      <p className="m2-nota">{t.despues}</p>
     </Hoja>;
     return <RevisarFirma titulo={anterior ? t.renovar : t.solicitar}
       frase={t.frase(pedido.programa, eq(pedido.equipo))}

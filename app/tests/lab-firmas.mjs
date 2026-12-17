@@ -211,6 +211,40 @@ caso('a slow network shows what it waits for and since when; an error and a 60 s
   assert.ok(await boton(pagina).isEnabled());
 }, { webkit: false, motivo: 'waits 60 s; the screen is the same in WebKit (the captures show it)' });
 
+caso('a refused signature no longer shows as waiting on Home', [390], async (pagina, origen) => {
+  await abrirPedido(pagina, origen);
+  await sim(pagina, { red: 'error' });
+  await tocar(pagina);
+  await hoja(pagina).getByRole('alert').getByText(/The network refused the signature/).waitFor();
+  await hoja(pagina).getByRole('button', { name: 'Cancel' }).click();
+  await hoja(pagina).waitFor({ state: 'detached' });
+  await pagina.locator('a[data-seccion="inicio"]:visible').click();
+  await pagina.waitForURL(url => !url.searchParams.has('seccion') || url.searchParams.get('seccion') === 'inicio');
+  assert.equal(await pagina.locator('[data-que-sigue="espera"]').count(), 0);
+  assert.equal((await firmas(pagina)).enCurso.length, 0);
+});
+
+caso('a different request cannot inherit a pending signature', [390], async (pagina, origen) => {
+  await abrirPedido(pagina, origen);
+  await sim(pagina, { red: 'lenta', soltar: false });
+  await tocar(pagina);
+  await pagina.locator('dialog[open] [data-revisar-firma][data-fase="red"]').waitFor();
+  await hoja(pagina).getByRole('button', { name: 'Cancel' }).click();
+  await hoja(pagina).waitFor({ state: 'detached' });
+  await pagina.getByRole('button', { name: 'Request evaluation' }).first().click();
+  await pagina.getByLabel('Program', { exact: true }).selectOption('Avanza');
+  await pagina.getByLabel('Equipment', { exact: true }).fill('CAEX serie E');
+  await pagina.getByLabel('Topic', { exact: true }).fill('Equipment evaluation');
+  await pagina.getByRole('button', { name: 'Review before signing' }).click();
+  assert.equal(await boton(pagina).count(), 0, 'another request has not been signed');
+  assert.ok(await hoja(pagina).getByRole('status').getByText('An earlier request is still waiting for confirmation.').isVisible());
+  assert.equal((await llamadas(pagina)).firmar, 1);
+  await sim(pagina, { red: 'ok', soltar: true });
+  await hoja(pagina).getByRole('button', { name: 'Sign and send' }).waitFor();
+  assert.ok((await recibos(pagina)).some(recibo => recibo.id === 'certificado-100' && recibo.programa === 'Más'));
+  assert.equal((await llamadas(pagina)).firmar, 1, 'the second request now needs its own signature');
+});
+
 caso('the network drops after the signature left: it says so, and the step reconciles when the network is back', [390], async (pagina, origen) => {
   await abrirPedido(pagina, origen);
   await sim(pagina, { red: 'corte' });

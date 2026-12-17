@@ -130,7 +130,7 @@ function fallo(e: FirmaEnCurso, error: unknown) {
   console.warn('[firma]', error);
   const kind = error instanceof AnchorError ? error.kind : null;
   const enviada = error instanceof AnchorError && error.sent;
-  if (!enviada) sinEntrada(e.clave);
+  if (!enviada || kind === 'failed') sinEntrada(e.clave);
   const problema: Problema = (e.paso === 'validate' ? registryProblem(error) : null) ?? (kind === 'cancelled' ? 'cancelada' : kind === 'timeout' ? 'no-confirmo'
     : kind === 'network' ? (enviada ? 'red-cortada' : 'lectura') : kind === 'failed' ? (sinLlaveAqui(error) ? 'sin-passkeys' : 'rechazada')
     : isPasskeyCancelled(error) ? 'cancelada' : sinLlaveAqui(error) ? 'sin-passkeys' : 'lectura');
