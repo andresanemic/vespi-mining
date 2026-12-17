@@ -804,6 +804,7 @@ html[data-theme="light"] .v-app.m2 { --app-garden: var(--m2-escena-claro, var(--
   /* En el teléfono el contenido del ingreso es un bloque que desplaza. Como grilla, Safari encogía la tarjeta al alto
      del marco y recortaba el formulario (reproducido en WebKit con perfil de iPhone 13 mini). */
   .v-app.m2.m2-publica .v-main { display: block; }
+  .v-app.m2.m2-ingreso::before { background: var(--bg) !important; }
   .v-app.m2.m2-ingreso .v-main {
     width: min(calc(100% - 32px), 27rem); max-height: 100%; align-self: start; margin-inline: auto;
     padding: 0; border-radius: 22px; background: var(--panel);
