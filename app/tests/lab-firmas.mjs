@@ -308,12 +308,9 @@ caso('each anchored step links to its own transaction; a seeded step reads Demo 
   }
 }, { webkit: false, motivo: 'the step window opens on hover and focus; the WebKit pair of the sheet is in the captures' });
 
-caso('the demo notice is visible on sign-in and on every screen that signs, at 390 and 1440', [390, 1440], async (pagina, origen) => {
+caso('the demo notice is visible on signing screens after the landing, at 390 and 1440', [390, 1440], async (pagina, origen) => {
   await abrir(pagina, origen, en());
-  const ingreso = pagina.locator('[data-aviso-demo]');
-  assert.equal(await ingreso.count(), 1, 'once on the sign-in');
-  await enPantalla(pagina, ingreso, 'the sign-in notice');
-  assert.equal(await ingreso.innerText(), 'Stellar testnet demo with fictional data and a fixed date, Dec 7, 2026. Any email and any code work.');
+  assert.equal(await pagina.locator('[data-aviso-demo]').count(), 0, 'no transaction notice on the landing');
   // Request, certify and validate: each signing sheet carries it once, at its top.
   await abrirPedido(pagina, origen);
   await enPantalla(pagina, hoja(pagina).locator('[data-aviso-demo]'), 'the notice on the request sheet');

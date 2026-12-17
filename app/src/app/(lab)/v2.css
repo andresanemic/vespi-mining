@@ -804,9 +804,13 @@ html[data-theme="light"] .v-app.m2 { --app-garden: var(--m2-escena-claro, var(--
   /* En el teléfono el contenido del ingreso es un bloque que desplaza. Como grilla, Safari encogía la tarjeta al alto
      del marco y recortaba el formulario (reproducido en WebKit con perfil de iPhone 13 mini). */
   .v-app.m2.m2-publica .v-main { display: block; }
-  /* Los 4 px laterales son del ingreso, que trae su tarjeta con margen propio. La verificación pública conserva el aire
-     de las secciones con sesión: con 4 px su texto quedaba pegado al borde. */
-  .v-app.m2.m2-ingreso .v-main { padding-inline: 4px; }
+  .v-app.m2.m2-ingreso .v-main {
+    width: min(calc(100% - 32px), 27rem); max-height: 100%; align-self: start; margin-inline: auto;
+    padding: 0; border-radius: 22px; background: var(--panel);
+  }
+  .v-app.m2.m2-ingreso .m2-tarjeta { width: 100%; padding: 0; }
+  .v-app.m2.m2-ingreso .m2-tarjeta > .m2-ingreso-tarjeta { margin: 0; border: 0; border-radius: 0; }
+  .m2-ingreso-tarjeta .m2-camino-abeja { top: calc(var(--escena) - var(--abeja) - 8px); }
   .v-app.m2.m2-publica .v-main > * { height: auto; min-height: 0; }
 }
 .m2-grupo-ruta { display: grid; gap: 10px; min-width: 0; }
@@ -993,6 +997,8 @@ html[data-theme="light"] .v-app.m2 { --m2-fondo: var(--m2-fondo-claro, var(--m2-
     background: transparent; box-shadow: none; overflow: visible; }
   .v-app.m2.m2-ingreso .m2-tarjeta > :not(.v-portada) { margin-inline: 0; }
   .v-app.m2.m2-ingreso .m2-ingreso-tarjeta { min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .v-app.m2.m2-ingreso .m2-camino.m2-ingreso-tarjeta { --escena: calc(var(--abeja) + 8px); }
+  .v-app.m2.m2-ingreso .m2-ingreso-tarjeta .m2-camino-abeja { top: 0; }
   .v-app.m2.m2-ingreso .m2-camino-texto { padding: 0; }
 }
 /* 3. Las acciones del paso del código van en una fila. */

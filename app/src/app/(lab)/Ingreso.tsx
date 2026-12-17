@@ -5,7 +5,6 @@ import { useId, useState } from 'react';
 import { useLang, type Lang } from '@/lib/i18n';
 import type { ViewRole } from '@/lib/lab/v2/roles-vista';
 import { ABEJAS } from './arte';
-import AvisoDemo from './comun/AvisoDemo';
 import { Escena } from './comun/Camino';
 import { estiloEscena } from './comun/escena';
 import FilaEstado from './FilaEstado';
@@ -58,7 +57,6 @@ export default function Ingreso() {
     <div role="main" className="v-main m2-main">
       <div className="m2-tarjeta">
         <Escena titulo="m2-portada-titulo" abeja="saludo" clase="m2-ingreso-tarjeta">
-        <AvisoDemo />
         <h1 id="m2-portada-titulo" data-titulo-seccion tabIndex={-1}>Vespi <span className="m2-acento">{t.marca}</span></h1>
         <p className="m2-ingreso-frase">{t.frase}</p>
 

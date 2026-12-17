@@ -3240,6 +3240,10 @@ casoSafari('safari: el ingreso se ve entero y desplaza, de día y de noche, tamb
   for (const tema of ['dark', 'light']) {
     await pagina.emulateMedia({ colorScheme: tema });
     await abrir(pagina, origen);
+    const marco = await pagina.locator('.m2-ingreso .v-main').boundingBox();
+    const tarjeta = await pagina.locator('.m2-ingreso-tarjeta').boundingBox();
+    assert.ok(Math.abs(marco.x + marco.width - tarjeta.x - tarjeta.width) <= 10, 'el scroll cae dentro del borde de la tarjeta');
+    assert.equal(await pagina.locator('[data-aviso-demo]').count(), 0);
     await todoSeAlcanza(pagina, `ingreso (${tema})`);
     await captura(pagina, `safari-ingreso-${tema}`);
   }

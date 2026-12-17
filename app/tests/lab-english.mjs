@@ -259,23 +259,13 @@ async function hojasDe(pagina, origen, rol, seccion) {
 }
 
 // ── (a) The frame, sign-in, selector and what is shared ───────────────────────────────────────────────────────────
-caso('(a) sign-in: each step and each error in English', [320, 390, 1440], async (pagina, origen) => {
+caso('(a) direct demo entry and role selection in English', [320, 390, 1440], async (pagina, origen) => {
   await abrir(pagina, origen, en());
-  await sinEspanol(pagina, 'sign-in, email step');
-  await pagina.locator('form button[type="submit"]').click();
-  await pagina.locator('.m2-error').waitFor();
-  await sinEspanol(pagina, 'sign-in, email error');
-  await pagina.locator('input[type="email"]').fill('person@example.com');
-  await pagina.locator('form button[type="submit"]').click();
-  await pagina.locator('input.m2-codigo').waitFor();
-  await sinEspanol(pagina, 'sign-in, code step');
-  await pagina.locator('form button[type="submit"]').click();
-  await pagina.locator('.m2-error').waitFor();
-  await sinEspanol(pagina, 'sign-in, code error');
-  await pagina.locator('input.m2-codigo').fill('123456');
-  await pagina.locator('form button[type="submit"]').click();
+  await sinEspanol(pagina, 'demo entry');
+  assert.equal(await pagina.locator('input[type=email], input[autocomplete=one-time-code]').count(), 0);
+  await pagina.getByRole('button', { name: 'Enter the demo' }).click();
   await pagina.locator('.m2-fila-rol').first().waitFor();
-  await sinEspanol(pagina, 'sign-in, View as');
+  await sinEspanol(pagina, 'demo entry, View as');
 });
 
 caso('(a) public verification in English: search, found, not found', [390, 1440], async (pagina, origen) => {
