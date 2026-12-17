@@ -8,16 +8,22 @@ import Titulo from '../comun/Titulo';
 import { COMPANIES, usePaymentCopy } from '../payment/paymentCopy';
 import { Coverage, NextRole, PaymentAction, WaitStatus } from '../payment/PaymentParts';
 import { usePayment } from '../payment/usePayment';
+import { useMaqueta } from '../useMaqueta';
 
 const transport = personasV2.filter(person => person.rol === 'operador' && person.area === 'Transporte');
-const operator = transport.find(person => person.id === 'alumno-1')!;
-const demo = transport.filter(person => person.id !== operator.id).slice(0, 2);
 
 export default function Crew() {
   const { visit, notice, send } = usePayment();
   const t = usePaymentCopy();
+  const { estado } = useMaqueta();
   const month = visit.month;
-  const { crew, cubiertos, cupos } = contractorView({ crew: [...demo.map((person, index) => ({ id: visit.demoCrew[index]?.certificationId ?? '', nombre: person.nombre })), { id: month?.operatorId ?? '', nombre: operator.nombre }] }, visit);
+  const receipt = estado.recibos.find(({ id }) => id === month?.operatorId);
+  const operatorId = month?.operatorId ? receipt?.alumnoId : 'alumno-1';
+  const operator = personasV2.find(person => person.id === operatorId);
+  const demo = transport.filter(person => person.id !== operatorId).slice(0, 2);
+  const roster = demo.map((person, index) => ({ id: visit.demoCrew[index]?.certificationId ?? '', nombre: person.nombre }));
+  roster.push({ id: month?.operatorId ?? '', nombre: operator?.nombre ?? t.operator });
+  const { crew, cubiertos, cupos } = contractorView({ crew: roster }, visit);
   const feedback = notice?.op === 'send' ? notice : undefined;
   const waiting = feedback?.since;
   const requested = month?.step === 'done' && month.operatorId;
