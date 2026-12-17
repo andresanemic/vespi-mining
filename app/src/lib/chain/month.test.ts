@@ -57,3 +57,19 @@ test('with the contract route flagged unavailable, manual approval is offered on
   assert.equal(approvalAction({ ...month, counted: 3 }, false), 'manual');
   assert.equal(approvalAction({ ...month, counted: 3 }), 'contract');
 });
+
+test('a demonstration credential cannot fill the slot reserved for the operator', async () => {
+  const { deps, trace } = setup(true);
+  await assert.rejects(createMonth({ ...slots, cantidad: 1, mascara: 4 }, () => {}, deps), /programs/);
+  assert.deepEqual(trace, []);
+});
+
+test('month creation selects an operator whose credential covers the reserved slot', async () => {
+  const { store, deps } = setup(true);
+  const visit = loadVisit(store);
+  visit.credentials.eligible = { ...visit.credentials['member-0'], certificationId: 'eligible', programa: 2 };
+  saveVisit(store, visit);
+  const selection = { ...slots, cantidad: 1, mascara: 4 };
+  await assert.rejects(createMonth(selection, () => {}, deps), /approver/);
+  assert.equal((await createMonth(selection, () => {}, deps)).operatorId, 'eligible');
+});

@@ -29,7 +29,8 @@ export type Month = {
   issuer?: string;
   operatorId?: string;
   releaseTx?: string;
-  paymentTx?: { operation: string; hash: string; xdr: string; expiresAt: number; escrow?: string };
+  escrowAuthorization?: string;
+  paymentTx?: { operation: string; hash: string; xdr: string; expiresAt: number; escrow?: string; relayAuthorization?: string; escrowAuthorization?: string };
 };
 export type Visit = {
   feeAccount?: Keypair;
@@ -45,7 +46,7 @@ export type Visit = {
   /** Proofs the operator handed to her contractor, by period id: the proof (snarkjs JSON), its signals and nullifier. */
   presentations?: Record<string, Handed>;
 };
-export type Handed = { certificationId: string; proof: string; publicSignals: string[]; nullifier: string; presentedRoot: string; at: number };
+export type Handed = { certificationId: string; proof: string; publicSignals: string[]; nullifier: string; presentedRoot: string; at: number; evidence?: Record<string, unknown> };
 
 /** The subset of the Web Storage API the visit needs (sessionStorage in the browser). */
 export type VisitStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -92,8 +93,9 @@ const month = (v: unknown): Month => {
     equipo: int(o.equipo, 1, 4) as Equipo, mascara: int(o.mascara, 0, 15), handed: arr(o.handed).map(str),
     counted: int(o.counted), approved: bool(o.approved), released: bool(o.released),
     countedBy: o.countedBy === undefined ? undefined : arr(o.countedBy).map(str),
-    issuer: optStr(o.issuer), operatorId: optStr(o.operatorId), releaseTx: optStr(o.releaseTx),
-    paymentTx: tx && withoutUndefined({ operation: str(tx.operation), hash: str(tx.hash), xdr: str(tx.xdr), expiresAt: int(tx.expiresAt), escrow: optStr(tx.escrow) }),
+    issuer: optStr(o.issuer), operatorId: optStr(o.operatorId), releaseTx: optStr(o.releaseTx), escrowAuthorization: optStr(o.escrowAuthorization),
+    paymentTx: tx && withoutUndefined({ operation: str(tx.operation), hash: str(tx.hash), xdr: str(tx.xdr), expiresAt: int(tx.expiresAt), escrow: optStr(tx.escrow),
+      relayAuthorization: optStr(tx.relayAuthorization), escrowAuthorization: optStr(tx.escrowAuthorization) }),
   });
 };
 const visit = (v: unknown): Visit => {
@@ -135,7 +137,8 @@ const visit = (v: unknown): Visit => {
     pending: arr(o.pending).map(pendingTx),
     presentations: o.presentations === undefined ? undefined : Object.fromEntries(Object.entries(obj(o.presentations)).map(([k, h]) => {
       const oh = obj(h);
-      return [k, { certificationId: str(oh.certificationId), proof: str(oh.proof), publicSignals: arr(oh.publicSignals).map(str), nullifier: str(oh.nullifier), presentedRoot: str(oh.presentedRoot ?? oh.root), at: int(oh.at) }];
+      return [k, withoutUndefined({ certificationId: str(oh.certificationId), proof: str(oh.proof), publicSignals: arr(oh.publicSignals).map(str), nullifier: str(oh.nullifier), presentedRoot: str(oh.presentedRoot ?? oh.root), at: int(oh.at),
+        evidence: oh.evidence === undefined ? undefined : obj(oh.evidence) })];
     })),
   });
 };

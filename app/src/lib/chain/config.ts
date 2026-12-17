@@ -46,7 +46,7 @@ export type ChainDeps = {
   /** Other copies of the two contracts on testnet (the audit copy, a test deployment); the network does not change. */
   contracts?: { receiptAnchor: string; crewGate: string };
   readAnchored?: (signer: string, hash: string) => Promise<boolean>;
-  payment?: { api?: import('./escrow').EscrowApi; roles?: { platform: string; resolver: string }; onTransaction?: (operation: string, hash: string) => void };
+  payment?: { api?: import('./escrow').EscrowApi; onTransaction?: (operation: string, hash: string) => void };
   proofArtifacts?: { wasm: string; zkey: string };
 };
 

@@ -15,17 +15,17 @@ test('payment operations refuse a non-testnet network before making any calls', 
 
 test('a visit without an approved month cannot build a release transaction', async () => {
   let builds = 0;
-  const payments = stellarPayments(chainConfig(), unusedStore, { api: async () => { builds++; return { unsignedXdr: '' }; } });
+  const payments = stellarPayments(chainConfig(), unusedStore, { api: async () => { builds++; return { unsignedXdr: '', relayAuthorization: '' }; } });
   await assert.rejects(payments.release(), /Create the month/);
   assert.equal(builds, 0);
 });
 
-test('the browser sends only the signed envelope to the local route and reports a refusal', async t => {
+test('the browser sends the signed envelope and its authorization to the local route and reports a refusal', async t => {
   const requests: { url: string; method?: string; body?: BodyInit | null }[] = [];
   t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
     requests.push({ url, method: init?.method, body: init?.body });
     return new Response(null, { status: 502 });
   });
-  await assert.rejects(escrowApi({ op: 'send', signedXdr: 'signed-envelope' }), /could not send \(HTTP 502\)/);
-  assert.deepEqual(requests, [{ url: '/api/escrow', method: 'POST', body: JSON.stringify({ op: 'send', signedXdr: 'signed-envelope' }) }]);
+  await assert.rejects(escrowApi({ op: 'send', signedXdr: 'signed-envelope', relayAuthorization: 'relay-authorization' }), /could not send \(HTTP 502\)/);
+  assert.deepEqual(requests, [{ url: '/api/escrow', method: 'POST', body: JSON.stringify({ op: 'send', signedXdr: 'signed-envelope', relayAuthorization: 'relay-authorization' }) }]);
 });

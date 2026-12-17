@@ -61,9 +61,11 @@ async function createOnce(slots: Slots, onStep: (step: MonthStep) => void, deps:
     const issuer = visit.wallets.jefatura?.contractId;
     const operators = Object.values(visit.credentials).filter(c => c.confirmed === 'issued');
     if (!issuer || !operators.length) throw new Error('Create the visit credential before opening the month');
-    const operator = operators.find(c => canCover(slots, [...visit.demoCrew, c]).ok);
+    const operatorSlot = { ...slots, cantidad: 1 };
+    const eligible = operators.filter(c => canCover(operatorSlot, [c]).ok);
+    const operator = eligible.find(c => canCover(slots, [...visit.demoCrew, c]).ok);
     if (!operator) {
-      const coverage = canCover(slots, [...visit.demoCrew, operators[0]]);
+      const coverage = eligible.length ? canCover(slots, [...visit.demoCrew, eligible[0]]) : canCover(operatorSlot, operators);
       throw new Error(`The crew cannot cover these slots: ${coverage.ok ? 'credential' : coverage.reason}`);
     }
     month = { issuer, operatorId: operator.certificationId, step: 'accounts', cupos: slots.cantidad, equipo: slots.equipo,

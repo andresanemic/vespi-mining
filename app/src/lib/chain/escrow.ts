@@ -1,6 +1,5 @@
 import { Account, Address, Contract, Keypair, Networks, Transaction, TransactionBuilder, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
-import deployment from './deployment.json' with { type: 'json' };
-import type { CrewNetwork } from './crew';
+import type { CrewNetwork, CrewPeriod } from './crew';
 import type { ChainConfig } from './config';
 import type { Keypair as VisitKeypair, Month, VisitStore } from './visit';
 // @ts-expect-error Node runs these TypeScript files directly.
@@ -12,14 +11,15 @@ import { readContext } from './proof.ts';
 // @ts-expect-error Node runs these TypeScript files directly.
 import { CONTROL_DATE } from './month.ts';
 
-type Roles = { platform: string; resolver: string };
-export type EscrowRequest =
-  | ({ op: 'deploy'; principal: string; contractor: string; admin: string; engagementId: string } & Roles)
-  | { op: 'fund' | 'release'; contractId: string; principal: string }
-  | { op: 'send'; signedXdr: string }
+// @ts-expect-error Node runs these TypeScript files directly.
+import { matchesPaymentBuild, parsePaymentEnvelope } from './payment-envelope.ts';
+import type { PaymentBuild } from './payment-envelope';
+
+export type EscrowRequest = PaymentBuild
+  | { op: 'send'; signedXdr: string; relayAuthorization: string }
   | { op: 'get'; contractId: string };
 
-export type EscrowResponse = { unsignedXdr: string; contractId?: string } | { hash: string } | { escrow: unknown };
+export type EscrowResponse = { unsignedXdr: string; contractId?: string; relayAuthorization: string; escrowAuthorization?: string } | { hash: string } | { escrow: unknown };
 export type EscrowApi = (request: EscrowRequest) => Promise<EscrowResponse>;
 export const escrowApi: EscrowApi = async body => {
   const res = await fetch('/api/escrow', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -28,7 +28,6 @@ export const escrowApi: EscrowApi = async body => {
 };
 
 type AccountRole = 'principal' | 'contractor' | 'escrowAdmin';
-type PeriodState = { count: number; approved: boolean };
 type EscrowState = { milestones: { released: boolean; approvals: { approval_count: number; target: number } }[] };
 type Checkpoint = NonNullable<Month['paymentTx']>;
 const releases = new WeakMap<VisitStore, Promise<{ tx: string }>>();
@@ -59,10 +58,9 @@ function mapField(map: xdr.ScVal, key: string): xdr.ScVal {
   return value;
 }
 
-export function stellarPayments(config: ChainConfig, store: VisitStore, options: { api?: EscrowApi; roles?: Roles; onTransaction?: (operation: string, hash: string) => void } = {}) {
+export function stellarPayments(config: ChainConfig, store: VisitStore, options: { api?: EscrowApi; onTransaction?: (operation: string, hash: string) => void } = {}) {
   if (config.networkPassphrase !== Networks.TESTNET) throw new Error('Payments run on Stellar testnet only');
   const api = options.api ?? escrowApi;
-  const roles = options.roles ?? { platform: deployment.escrowPlatform, resolver: deployment.escrowResolver };
   const server = new rpc.Server(config.rpcUrl, { timeout: Math.min(config.confirmTimeoutMs, 15_000) });
   const gate = () => new Contract(config.crewGate);
   const network = { fee: '100', networkPassphrase: Networks.TESTNET };
@@ -99,7 +97,9 @@ export function stellarPayments(config: ChainConfig, store: VisitStore, options:
     let result = await server.getTransaction(checkpoint.hash);
     if (result.status === 'NOT_FOUND' && Date.now() <= checkpoint.expiresAt) {
       try {
-        if (via === 'service') await api({ op: 'send', signedXdr: checkpoint.xdr });
+        if (via === 'service' && checkpoint.relayAuthorization) {
+          await api({ op: 'send', signedXdr: checkpoint.xdr, relayAuthorization: checkpoint.relayAuthorization });
+        }
         else await server.sendTransaction(new Transaction(checkpoint.xdr, Networks.TESTNET));
       } catch {
         // The response can be lost after submission. The ledger decides whether this envelope landed.
@@ -114,17 +114,17 @@ export function stellarPayments(config: ChainConfig, store: VisitStore, options:
     throw new Error(`Payment transaction ${checkpoint.operation} ${result.status === 'FAILED' ? 'failed' : 'was not confirmed'}`);
   }
 
-  async function execute(operation: string, role: AccountRole, via: 'service' | 'rpc', build: (account: VisitKeypair) => Promise<{ tx: Transaction; escrow?: string }>) {
+  async function execute(operation: string, role: AccountRole, via: 'service' | 'rpc', build: (account: VisitKeypair) => Promise<{ tx: Transaction; escrow?: string; relayAuthorization?: string; escrowAuthorization?: string }>) {
     let checkpoint = getVisit().month?.paymentTx;
     if (checkpoint && checkpoint.operation !== operation) throw new Error(`Payment is waiting for ${checkpoint.operation}`);
     if (!checkpoint) {
       const account = publicAccounts()[role];
-      const { tx, escrow } = await build(account);
+      const { tx, escrow, relayAuthorization, escrowAuthorization } = await build(account);
       if (tx.source !== account.publicKey || tx.signatures.length > 0 || tx.operations.length !== 1) throw new Error('Unexpected unsigned payment transaction');
       const expiresAt = Number(tx.timeBounds?.maxTime) * 1000;
       if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) throw new Error('The payment transaction has no usable expiry');
       tx.sign(Keypair.fromSecret(account.secret));
-      checkpoint = { operation, hash: toHex(tx.hash()), xdr: tx.toXDR(), expiresAt, escrow };
+      checkpoint = { operation, hash: toHex(tx.hash()), xdr: tx.toXDR(), expiresAt, escrow, relayAuthorization, escrowAuthorization };
       setCheckpoint(checkpoint);
     }
     const result = await confirm(checkpoint, via);
@@ -135,13 +135,26 @@ export function stellarPayments(config: ChainConfig, store: VisitStore, options:
   const call = (operation: string, role: AccountRole, op: xdr.Operation) =>
     execute(operation, role, 'rpc', async account => ({ tx: await prepare(account, op) }));
 
-  const byService = (op: 'deploy' | 'fund' | 'release', role: AccountRole, body: EscrowRequest) =>
-    execute(op, role, 'service', async () => {
+  function byService(body: PaymentBuild, role: AccountRole) {
+    const checkpoint = getVisit().month?.paymentTx;
+    if (checkpoint?.operation === body.op && !checkpoint.relayAuthorization && Date.now() <= checkpoint.expiresAt) {
+      // Older visits already hold the signed envelope. Validate its scope before resuming via Stellar RPC.
+      const tx = parsePaymentEnvelope(checkpoint.xdr);
+      const escrow = body.op === 'deploy' ? checkpoint.escrow : body.contractId;
+      if (!tx || !escrow || !matchesPaymentBuild(tx, body, escrow)) {
+        throw new Error('Unexpected signed payment transaction');
+      }
+    }
+    return execute(body.op, role, 'service', async () => {
       const response = await api(body);
       if (!('unsignedXdr' in response)) throw new Error('The escrow service returned no transaction');
-      if (op === 'deploy' && !response.contractId) throw new Error('The escrow service returned no escrow address');
-      return { tx: new Transaction(response.unsignedXdr, Networks.TESTNET), escrow: response.contractId };
+      const escrow = body.op === 'deploy' ? response.contractId : body.contractId;
+      const tx = parsePaymentEnvelope(response.unsignedXdr);
+      if (!tx || !escrow || !matchesPaymentBuild(tx, body, escrow)) throw new Error('Unexpected unsigned payment transaction');
+      if (!/^[0-9a-f]{64}$/.test(response.relayAuthorization)) throw new Error('The escrow service returned no relay authorization');
+      return { tx, escrow, relayAuthorization: response.relayAuthorization, escrowAuthorization: response.escrowAuthorization };
     });
+  }
 
   const crew: CrewNetwork = {
     async root(issuer) {
@@ -162,7 +175,7 @@ export function stellarPayments(config: ChainConfig, store: VisitStore, options:
       await call(`submit:${nullifier}`, 'contractor', gate().call('submit', hex(periodId), value, field(nullifier)));
     },
     async period(periodId) {
-      return scValToNative(await read(config.crewGate, 'period', hex(periodId))) as PeriodState;
+      return scValToNative(await read(config.crewGate, 'period', hex(periodId))) as CrewPeriod;
     },
     async approve(periodId, role) {
       await call('approve', role, gate().call('approve', hex(periodId)));
@@ -179,7 +192,8 @@ export function stellarPayments(config: ChainConfig, store: VisitStore, options:
     if (month?.step !== 'done' || !month.escrow || !month.periodId) throw new Error('Create the month before releasing payment');
     const status = await crew.period(month.periodId);
     if (!status.approved) throw new Error('The payment must be approved before release');
-    const { checkpoint } = await byService('release', 'principal', { op: 'release', contractId: month.escrow, principal: publicAccounts().principal.publicKey });
+    const { checkpoint } = await byService({ op: 'release', contractId: month.escrow, principal: publicAccounts().principal.publicKey,
+      escrowAuthorization: month.escrowAuthorization }, 'principal');
     const latest = getVisit();
     if (latest.month?.periodId !== month.periodId) throw new Error('The visit changed during release');
     saveVisit(store, { ...latest, month: { ...latest.month, approved: true, released: true, releaseTx: checkpoint.hash, paymentTx: undefined } });
@@ -190,10 +204,13 @@ export function stellarPayments(config: ChainConfig, store: VisitStore, options:
     crew,
     async deploy() {
       const { principal, contractor, escrowAdmin } = publicAccounts();
-      const { checkpoint } = await byService('deploy', 'escrowAdmin', {
-        op: 'deploy', ...roles, principal: principal.publicKey, contractor: contractor.publicKey, admin: escrowAdmin.publicKey,
+      const { checkpoint } = await byService({
+        op: 'deploy', principal: principal.publicKey, contractor: contractor.publicKey, admin: escrowAdmin.publicKey,
         engagementId: `month-${escrowAdmin.publicKey}`,
-      });
+      }, 'escrowAdmin');
+      const visit = getVisit();
+      if (!visit.month || visit.month.paymentTx?.hash !== checkpoint.hash) throw new Error('The visit changed during deployment');
+      saveVisit(store, { ...visit, month: { ...visit.month, escrowAuthorization: checkpoint.escrowAuthorization } });
       return checkpoint.escrow!;
     },
     async setApprover(contractId: string) {
@@ -210,7 +227,10 @@ export function stellarPayments(config: ChainConfig, store: VisitStore, options:
       return toHex(scValToNative(result.returnValue) as Uint8Array);
     },
     async fund(contractId: string) {
-      await byService('fund', 'principal', { op: 'fund', contractId, principal: publicAccounts().principal.publicKey });
+      const month = getVisit().month;
+      if (month?.escrow !== contractId) throw new Error('The escrow does not belong to the visit');
+      await byService({ op: 'fund', contractId, principal: publicAccounts().principal.publicKey,
+        escrowAuthorization: month.escrowAuthorization }, 'principal');
     },
     release(): Promise<{ tx: string }> {
       const pending = releases.get(store);
