@@ -11,6 +11,7 @@ import ImagenCertificado from '../comun/ImagenCertificado';
 import { dia, textoVigencia } from '../formato';
 import { useMaqueta } from '../useMaqueta';
 import { useLang, type Lang } from '@/lib/i18n';
+import { PROOF_COPY } from './proofCopy';
 
 const es = { titulo: 'Autorizaciones', anuladoEl: 'Anulado el ', validadoEl: 'Validado el ', pedida: 'Renovación pedida', renovar: 'Renovar', nada: 'Todavía no tienes autorizaciones.' };
 const en: typeof es = { titulo: 'Authorizations', anuladoEl: 'Revoked on ', validadoEl: 'Validated on ', pedida: 'Renewal requested', renovar: 'Renew', nada: 'You have no authorizations yet.' };
@@ -49,6 +50,10 @@ export default function Autorizaciones() {
             ? <span className="m2-certificado-pedida">{t.pedida}</span>
             : <button type="button" className="mobile-text-action" onClick={() => abrir('renovar:' + recibo.id)}>{t.renovar}</button>)}
         </p>
+        {vigencia && vigencia.estado !== 'vencido' && <button type="button" data-open-proof
+          className="mobile-text-action m2-open-proof" onClick={() => abrir('proof:' + recibo.id)}>
+          {PROOF_COPY[lang].title}
+        </button>}
       </li>;
     })}</ul> : <p className="v-vacio">{t.nada}</p>}
   </>;

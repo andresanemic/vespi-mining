@@ -2690,7 +2690,7 @@ caso('Autorizaciones muestra todos los certificados validados como su imagen, le
     assert.ok(columnas >= 3, 'en escritorio caben más por fila: ' + columnas);
   }
   assert.match(m[0].estado ?? '', /^Vence en 16 días/, 'su estado en palabras');
-  assert.deepEqual(m[0].acciones, ['Renovar'], 'y su acción');
+  assert.deepEqual(m[0].acciones, ['Renovar', 'Probar sin mostrar'], 'y sus acciones');
   assert.equal(m[1].estado, 'Validado el 22-11-2026');
   assert.deepEqual(m[1].acciones, []);
   for (const f of m) assert.ok(f.estadoArriba >= f.abajo, 'el estado va debajo de la imagen, no sobre ella');

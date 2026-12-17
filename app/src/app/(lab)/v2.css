@@ -1019,6 +1019,41 @@ html[data-theme="light"] .v-app.m2 { --m2-fondo: var(--m2-fondo-claro, var(--m2-
 /* El correo no se parte: cuando no cabe al lado de su rótulo, va debajo de él. */
 .m2-sin-corte { white-space: nowrap; }
 .m2-ficha-grupo { container-type: inline-size; }
+
+.m2-proof-sheet .m2-hoja-cuerpo { gap: 16px; }
+.m2-proof-sheet .m2-hoja-cabecera .m2-icono { min-width: 44px; min-height: 44px; border-radius: 10px; }
+.m2-proof-request { display: grid; gap: 4px; }
+.m2-proof-request strong { font-size: 1.05rem; }
+.m2-proof-request > span { font-size: .94rem; line-height: 1.4; }
+.m2-proof-no-request, .m2-proof-status { margin: 0; }
+.m2-proof-sheet [data-proof-state]:empty { position: absolute; }
+.m2-proof-sheet .m2-ficha-grupo { gap: 8px; padding: 14px 16px; }
+.m2-proof-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .94rem; }
+.m2-proof-sheet :is(.mobile-action, .mobile-text-action),
+.m2 .m2-open-proof { min-height: 44px; }
+.m2 .m2-open-proof { width: fit-content; padding-inline: 0; }
+.m2-proof-action { justify-self: start; }
+@media (max-width: 359px) {
+  .m2-proof-sheet .m2-hoja-cuerpo { gap: 12px; }
+}
+.m2-proof-moment {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--organic-edge, var(--line));
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--panel);
+}
+.m2-proof-moment img { flex: none; width: 72px; height: 72px; object-fit: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  .m2-proof-moment img { animation: m2-proof-seal 520ms cubic-bezier(.22, 1, .36, 1) both; }
+}
+@keyframes m2-proof-seal {
+  from { opacity: .25; transform: translateY(8px) scale(.8); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 @container (max-width: 360px) { .m2-ficha-grupo .m2-campo-ficha[data-campo="contacto"] { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── El marco en el teléfono y sus colores ───────────── */

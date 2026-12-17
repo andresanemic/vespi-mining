@@ -3,7 +3,7 @@
 import { CaretRight } from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 import { useLang, type Lang } from '@/lib/i18n';
-import type { Rol } from '@/lib/lab/three-step';
+import type { ViewRole } from '@/lib/lab/v2/roles-vista';
 import { ABEJAS } from './arte';
 import AvisoDemo from './comun/AvisoDemo';
 import { Escena } from './comun/Camino';
@@ -12,15 +12,19 @@ import FilaEstado from './FilaEstado';
 import { Cabecera } from './Marco';
 import { useMaqueta } from './useMaqueta';
 
-const roles: { rol: Rol; titulo: string; texto: string; abeja: string }[] = [
+const roles: { rol: ViewRole; titulo: string; texto: string; abeja: string }[] = [
   { rol: 'operador', titulo: 'Operador', texto: 'Eliana Brumaclara · Transporte', abeja: ABEJAS.operadora },
   { rol: 'instructor', titulo: 'Instructor', texto: 'Gabriel Laderalba · Transporte', abeja: ABEJAS.instructora },
   { rol: 'jefatura', titulo: 'Jefatura', texto: 'Mara Cumbreluz · Transporte', abeja: ABEJAS.jefatura },
+  { rol: 'contratista', titulo: 'Contratista', texto: 'Transportes Nubarrosa', abeja: ABEJAS.jefatura },
+  { rol: 'mandante', titulo: 'Mandante', texto: 'Faena Piedralumbre', abeja: ABEJAS.jefatura },
 ];
 const rolesEn: typeof roles = [
   { rol: 'operador', titulo: 'Operator', texto: 'Eliana Brumaclara · Haulage', abeja: ABEJAS.operadora },
   { rol: 'instructor', titulo: 'Instructor', texto: 'Gabriel Laderalba · Haulage', abeja: ABEJAS.instructora },
   { rol: 'jefatura', titulo: 'Supervisor', texto: 'Mara Cumbreluz · Haulage', abeja: ABEJAS.jefatura },
+  { rol: 'contratista', titulo: 'Contractor', texto: 'Transportes Nubarrosa', abeja: ABEJAS.jefatura },
+  { rol: 'mandante', titulo: 'Principal', texto: 'Faena Piedralumbre', abeja: ABEJAS.jefatura },
 ];
 
 const es = {

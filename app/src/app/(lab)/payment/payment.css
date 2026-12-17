@@ -1,0 +1,25 @@
+.payment-home .m2-camino-texto { min-width: 0; }
+.payment-count { margin: 0; color: var(--ink); font: 650 clamp(1.28rem, 4vw, 2rem)/1.15 var(--body); font-variant-numeric: tabular-nums; }
+.payment-coverage { display: grid; gap: 8px; }
+.payment-coverage p { margin: 0; }
+.payment-coverage progress { appearance: none; width: 100%; height: .6rem; border: 0; border-radius: 999px; background: var(--line); }
+.payment-coverage progress::-webkit-progress-bar { background: var(--line); border-radius: 999px; }
+.payment-coverage progress::-webkit-progress-value { background: var(--ink); border-radius: 999px; }
+.payment-coverage progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
+.payment-path { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: .8rem 0; padding: 0; gap: .2rem; }
+.payment-path li { display: grid; gap: .35rem; justify-items: center; color: var(--muted); font-size: .72rem; }
+.payment-path li[aria-current], .payment-path li[data-complete] { color: var(--ink); font-weight: 700; }
+.payment-next, .payment-block { display: grid; gap: 1rem; }
+.payment-home .payment-next { gap: .5rem; margin-top: .8rem; }
+.payment-home > .m2-camino-texto > .v-accion { margin-top: .8rem; }
+.payment-block > p, .payment-next > p { margin: 0; }
+.payment-block .v-accion, .payment-next .v-accion { justify-self: start; }
+.payment-roster .v-fila { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; min-width: 0; padding: .7rem .35rem; }
+.payment-roster strong { overflow-wrap: anywhere; }
+.payment-roster small { display: block; }
+.payment-roster li > span:last-child { display: inline-flex; flex-shrink: 0; align-items: center; gap: .3rem; }
+.payment-roster li[data-proof-sent] > span:last-child { font-weight: 650; }
+.payment-links { display: flex; align-items: start; flex-wrap: wrap; gap: .5rem 1rem; }
+.payment-form fieldset { min-inline-size: 0; display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: .75rem; border: 1px solid var(--line); border-radius: .75rem; }
+.payment-form fieldset label { display: flex; gap: .3rem; align-items: center; min-height: 36px; }
+.payment-form select { min-width: 0; min-height: 44px; padding: .5rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); color: var(--ink); }

@@ -18,6 +18,7 @@ import { etiqueta } from '@/lib/lab/v2/etiquetas';
 import { useMaqueta } from '../useMaqueta';
 import { useFirma } from './firmas';
 import { ValidationResult } from './FirmaPasskey';
+import { NextRole } from '../payment/PaymentParts';
 import { claveDe } from '@/lib/lab/v2/anclajes';
 
 const es = { certificado: 'Certificado', noDisponible: 'Este certificado ya no está disponible.', verPedido: 'Ver pedido de renovación', renovar: 'Renovar',
@@ -54,7 +55,7 @@ export default function HojaCertificado({ id, onCerrar, sellar = false, accion }
     <div className="m2-certificado-columna">
       <ImagenCertificado recibo={recibo} vence={vence ?? undefined} />
       {sellar && <ValidationResult result={validation.result} />}
-      {sellar && validation.result === 'issued' && <p className="m2-nota">{t.next}</p>}
+      {sellar && validation.result === 'issued' && <NextRole role="mandante" section="pagos">{t.next}</NextRole>}
       {accion ?? (primaria && <div className="m2-acciones m2-certificado-acciones">{primaria}{secundaria}</div>)}
       <RegistroFirmas recibo={recibo} sellar={sellar} plegado />
     </div>

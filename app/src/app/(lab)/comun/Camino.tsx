@@ -29,6 +29,8 @@ import Ayuda from './Ayuda';
 import QueSigue, { useQueSigue } from './QueSigue';
 import { irADestino } from './destinos';
 import { useMaqueta } from '../useMaqueta';
+import { paymentProofRequest } from './proofFlow';
+import { PROOF_COPY } from '../operador/proofCopy';
 import { useLang, type Lang } from '@/lib/i18n';
 import { mensaje } from '@/lib/lab/v2/mensajes';
 
@@ -236,6 +238,8 @@ export default function CaminoOperador() {
   const paso = proximoPaso(personaId, estado);
   // After a step this visit signed, the next step says which role follows.
   const sigue = useQueSigue('operador');
+  const request = lista ? paymentProofRequest() : undefined;
+  const proofNext = request && !request.status && estado.pases.some(p => p.personaId === personaId && p.reciboId === request.certificationId);
   // Su señal no es otra tarjeta: es el porqué del próximo paso (sin perder su protagonista, la ruta).
   const senal = lista ? senalDelDia(personaId, estado, FECHA_MAQUETA) : null;
   const porQue = senal && paso.accion && (senal.destino.detalle === paso.accion.destino || (senal.tipo === 'falta-para-etapa' && paso.accion.destino === 'solicitar')) ? senal.porQue : null;
@@ -245,7 +249,7 @@ export default function CaminoOperador() {
   const momento = abejaDe(personaId, estado, celebra);
   const destino = paso.accion?.destino ?? '';
   // «Todo al día»: nada que hacer ella ahora. Un trámite que espera a otra persona no lo quita: se dice quién lo tiene.
-  const estaAlDia = lista && !celebra && alDia(personaId, 'operador', estado, FECHA_MAQUETA);
+  const estaAlDia = lista && !celebra && !proofNext && alDia(personaId, 'operador', estado, FECHA_MAQUETA);
   const enEspera = estaAlDia ? estado.recibos.filter(r => r.alumnoId === personaId).map(r => ({ r, manos: enManosDe(r, estado) })).find(x => x.manos && x.manos.rol !== 'operador') : undefined;
   const abeja: Abeja = estaAlDia ? 'pausa' : momento !== 'saludo' ? momento : destino.startsWith('renovar') ? 'plazo' : destino.startsWith('documento') ? 'lectura' : 'saludo';
   const fraseAlDia = enEspera ? t.enEspera(enEspera.r.programa, nombre(enEspera.manos!.personaId), dia(enEspera.manos!.desde, lang)) : m(paso.frase).replace(t.alDia, '');
@@ -263,7 +267,12 @@ export default function CaminoOperador() {
     </p>
     <div className="m2-camino-paso" data-ancla="accion">
     {/* «All up to date» is its own moment and already says who has the request: there, only the action is added. */}
-    {sigue && !(estaAlDia && enEspera && sigue.tipo === 'sigue') ? <QueSigue dato={sigue} /> : <>
+    {proofNext ? <>
+      <p className="m2-camino-frase">{PROOF_COPY[lang].next}</p>
+      <button type="button" className="mobile-action v-accion" onClick={() => ir('autorizaciones', 'proof:' + request.certificationId)}>
+        {PROOF_COPY[lang].title}<CaretRight aria-hidden="true" size={18} />
+      </button>
+    </> : sigue && !(estaAlDia && enEspera && sigue.tipo === 'sigue') ? <QueSigue dato={sigue} /> : <>
     {estaAlDia ? <>
       <p className="m2-camino-frase m2-al-dia">{t.todoAlDia}</p>
       {fraseAlDia && <p className="m2-nota m2-camino-porque">{fraseAlDia}</p>}

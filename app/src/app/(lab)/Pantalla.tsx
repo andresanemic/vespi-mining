@@ -14,6 +14,7 @@ import VisorMaterial from './VisorMaterial';
 import OperadorInicio from './operador/Inicio';
 import OperadorInstruccion from './operador/Instruccion';
 import OperadorAutorizaciones from './operador/Autorizaciones';
+import ProbarSinMostrar from './operador/ProbarSinMostrar';
 import OperadorPerfil from './operador/Perfil';
 import { Anuncios, Escucha } from './operador/Mas';
 import FichaPersona from './FichaPersona';
@@ -23,6 +24,10 @@ import FichaAlumno from './instructor/FichaAlumno';
 import InstructorDocumentos from './instructor/Documentos';
 import InstructorPerfil from './instructor/Perfil';
 import { AnunciosConPublicar, Mensajes, Observaciones } from './instructor/Mas';
+import ContractorHome from './contratista/Inicio';
+import Crew from './contratista/Dotacion';
+import PrincipalHome from './mandante/Inicio';
+import Payments from './mandante/Pagos';
 import JefaturaInicio from './jefatura/Inicio';
 import JefaturaValidar, { HojaValidar } from './jefatura/Validar';
 import JefaturaEquipo from './jefatura/Equipo';
@@ -42,7 +47,7 @@ const COPY: Record<Lang, { sinAcceso: string; sinAccesoTexto: string; documento:
 };
 
 export function HojaDetalle() {
-  const { estado, rol, personaId, detalle, abrir, aMano } = useMaqueta();
+  const { estado, rol, personaId, seccion, detalle, abrir, aMano } = useMaqueta();
   const t = COPY[useLang()];
   if (!detalle || !rol) return null;
   const cerrar = () => abrir(null);
@@ -53,6 +58,11 @@ export function HojaDetalle() {
   // el registro. La verificación pública de un certificado es otra vista y sigue abierta.
   const actor = { rol, personaId };
   const sinAcceso = <Hoja titulo={t.sinAcceso} animar={aMano} onCerrar={cerrar}><p>{t.sinAccesoTexto}</p></Hoja>;
+  if (tipo === 'proof') {
+    if (rol !== 'operador' || seccion !== 'autorizaciones' || !puedeAbrir(actor, 'certificado', id, estado)) return sinAcceso;
+    const receipt = buscarCertificado(estado, id);
+    return receipt ? <ProbarSinMostrar key={id} receipt={receipt} onClose={cerrar} /> : sinAcceso;
+  }
   if ((tipo === 'certificado' || tipo === 'sellado' || tipo === 'renovar') && id && !puedeAbrir(actor, 'certificado', id, estado)) return sinAcceso;
   if ((tipo === 'validar' || tipo === 'revisar') && id && !puedeAbrir(actor, 'validar', id, estado)) return sinAcceso;
   if (tipo === 'alumno' && id && !puedeAbrir(actor, 'alumno', id, estado)) return sinAcceso;
@@ -76,10 +86,12 @@ export function HojaDetalle() {
 }
 
 export default function Pantalla() {
-  const { rol, seccion, detalle } = useMaqueta();
+  const { rol, viewRole, seccion, detalle } = useMaqueta();
   useEffect(() => {
     if (detalle === 'documentos') document.getElementById('documentos')?.scrollIntoView({ block: 'start' });
   }, [detalle]);
+  if (viewRole === 'contratista') return seccion === 'dotacion' ? <Crew /> : <ContractorHome />;
+  if (viewRole === 'mandante') return seccion === 'pagos' ? <Payments /> : <PrincipalHome />;
   const comunes: Record<string, () => ReactNode> = {
     necesidades: () => <Necesidades />,
     anuncios: () => <Anuncios />,

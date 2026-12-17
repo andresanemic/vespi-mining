@@ -7,19 +7,21 @@ import { createContext, useCallback, useContext, useMemo, useState, useSyncExter
 import { useFeedback } from '@/app/app/shell/Feedback';
 import { useLang, type Lang } from '@/lib/i18n';
 import { mensaje } from '@/lib/lab/v2/mensajes';
-import { CLAVE_MAQUETA, estadoInicial, reducir, restaurar, rolDesdeURL, serializar, type Accion } from '@/lib/lab/v2/estado';
+import { CLAVE_MAQUETA, estadoInicial, reducir, restaurar, serializar, type Accion } from '@/lib/lab/v2/estado';
 import { aplicarFirmada } from '@/lib/lab/v2/anclajes';
+import { SECCIONES } from '@/lib/lab/v2/rutas';
+import { signingRole, viewRoleFromUrl, type ViewRole } from '@/lib/lab/v2/roles-vista';
 import type { Rol } from '@/lib/lab/three-step';
 import type { EstadoMaqueta } from '@/lib/lab/v2/tipos';
 
-export type Ubicacion = { rol: Rol | null; seccion: string; detalle: string | null; verificar: string | null };
+export type Ubicacion = { rol: ViewRole | null; seccion: string; detalle: string | null; verificar: string | null };
 
 export const personaDeRol: Record<Rol, string> = { operador: 'alumno-1', instructor: 'instructor', jefatura: 'jefatura' };
-export const nombreRol: Record<Rol, string> = { operador: 'Operador', instructor: 'Instructor', jefatura: 'Jefatura' };
+export const nombreRol: Record<ViewRole, string> = { operador: 'Operador', instructor: 'Instructor', jefatura: 'Jefatura', contratista: 'Contratista', mandante: 'Mandante' };
 // «Supervisor» for the jefatura is a proposal: the glossary does not name it yet.
-export const NOMBRE_ROL: Record<Lang, Record<Rol, string>> = {
+export const NOMBRE_ROL: Record<Lang, Record<ViewRole, string>> = {
   es: nombreRol,
-  en: { operador: 'Operator', instructor: 'Instructor', jefatura: 'Supervisor' },
+  en: { operador: 'Operator', instructor: 'Instructor', jefatura: 'Supervisor', contratista: 'Contractor', mandante: 'Principal' },
 };
 const AVISOS: Record<Lang, { sinRol: string; firmando: string }> = {
   es: { sinRol: 'Elige un rol para continuar.', firmando: 'Hay una firma en curso. Espera a que termine para cambiar de rol.' },
@@ -33,13 +35,14 @@ export type Maqueta = {
   estado: EstadoMaqueta;
   lista: boolean;
   rol: Rol | null;
+  viewRole: ViewRole | null;
   personaId: string;
   seccion: string;
   detalle: string | null;
   verificar: string | null;
   /** true si la acción se aplicó; con error, avisa y deja la pantalla como estaba. */
   despachar(accion: AccionSinActor): boolean;
-  cambiarRol(rol: Rol): void;
+  cambiarRol(rol: ViewRole, section?: string, detail?: string): void;
   ir(seccion: string, detalle?: string | null): void;
   abrir(detalle: string | null): void;
   firmando: boolean;
@@ -60,7 +63,7 @@ export function useMaqueta(): Maqueta {
 function leerURL(search: string): Ubicacion {
   const params = new URLSearchParams(search);
   return {
-    rol: rolDesdeURL(params.get('rol')),
+    rol: viewRoleFromUrl(params.get('rol')),
     seccion: params.get('seccion') || 'inicio',
     detalle: params.get('detalle'),
     verificar: params.get('verificar'),
@@ -257,7 +260,9 @@ export function useEstadoMaqueta(inicial: Ubicacion): Maqueta {
   const aMano = instantanea?.endsWith('#mano') ?? false;
   const [firmando, setFirmando] = useState(false);
 
-  const rol = ubicacion.rol;
+  const viewRole = ubicacion.rol;
+  const rol = signingRole(viewRole);
+  const seccion = viewRole && !SECCIONES[viewRole].includes(ubicacion.seccion) ? 'inicio' : ubicacion.seccion;
   const personaId = rol ? personaDeRol[rol] : '';
 
   const despachar = useCallback<Maqueta['despachar']>(accion => {
@@ -270,9 +275,9 @@ export function useEstadoMaqueta(inicial: Ubicacion): Maqueta {
     return true;
   }, [rol, notificar, lang]);
 
-  const cambiarRol = useCallback((nuevo: Rol) => {
+  const cambiarRol = useCallback((nuevo: ViewRole, section = 'inicio', detail: string | null = null) => {
     if (firmando) { notificar?.(AVISOS[lang].firmando); return; }
-    irA(aURL({ rol: nuevo, seccion: 'inicio', detalle: null, verificar: null }));
+    irA(aURL({ rol: nuevo, seccion: SECCIONES[nuevo].includes(section) ? section : 'inicio', detalle: detail, verificar: null }));
   }, [firmando, notificar, lang]);
 
   const ir = useCallback((seccion: string, detalle: string | null = null) => {
@@ -286,9 +291,9 @@ export function useEstadoMaqueta(inicial: Ubicacion): Maqueta {
   }, [ubicacion]);
 
   return useMemo(() => ({
-    estado, lista, rol, personaId, seccion: ubicacion.seccion, detalle: ubicacion.detalle, verificar: ubicacion.verificar,
+    estado, lista, rol, viewRole, personaId, seccion, detalle: ubicacion.detalle, verificar: ubicacion.verificar,
     despachar, cambiarRol, ir, abrir, firmando, setFirmando, aMano,
-  }), [estado, lista, rol, personaId, ubicacion, despachar, cambiarRol, ir, abrir, firmando, aMano]);
+  }), [estado, lista, rol, viewRole, personaId, seccion, ubicacion, despachar, cambiarRol, ir, abrir, firmando, aMano]);
 }
 
 /** «reiniciar» no lleva rol propio: lo hace quien recorre. */

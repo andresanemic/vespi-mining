@@ -17,7 +17,7 @@ import { rutaValida } from './rutas.ts';
 // @ts-expect-error Node runs the lab tests directly from TypeScript.
 import { alumnosDe, enManosDe, instructorDe } from './tramite.ts';
 // @ts-expect-error Node runs the lab tests directly from TypeScript.
-import { senalDelDia, senalesPara, senalesRevisadasDe, TIPOS_SENAL, UMBRALES } from './senales.ts';
+import { senalDelDia, senalesPara, senalesRevisadasDe, TIPOS_SENAL, UMBRALES, type Senal as S } from './senales.ts';
 // @ts-expect-error Node runs the lab tests directly from TypeScript.
 import { estadoCalidad, porRevisar } from './calidad.ts';
 // @ts-expect-error Node runs the lab tests directly from TypeScript.
@@ -29,7 +29,6 @@ import { puedeAbrir, veTrabajo } from './permisos.ts';
 import type { Actor, EstadoMaqueta } from './tipos';
 
 type P = { id: string; nombre: string; rol: string; area: string; grupo: number };
-type S = { id: string; tipo: string; destinatarioId: string; sujetoId: string; frase: string; porQue: string; urgencia: number; ocurrencia: string; destino: { rol: 'operador' | 'instructor' | 'jefatura'; seccion: string; detalle?: string } };
 const hoy = FECHA_MAQUETA;
 const T: P[] = personasV2.filter((p: P) => p.rol === 'operador' && p.area === 'Transporte');
 const eliana: Actor = { rol: 'operador', personaId: 'alumno-1' };

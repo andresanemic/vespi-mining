@@ -11,7 +11,7 @@ import { CaretDown, SlidersHorizontal, type Icon } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import { useLang, type Lang } from '@/lib/i18n';
-import type { Rol } from '@/lib/lab/three-step';
+import { VIEW_ROLES, type ViewRole } from '@/lib/lab/v2/roles-vista';
 import { alDia } from '@/lib/lab/v2/indicadores';
 import { FECHA_MAQUETA } from '@/lib/lab/v2/datos';
 import { estiloEscena } from './comun/escena';
@@ -51,7 +51,7 @@ const en: typeof es = {
 };
 const COPY: Record<Lang, typeof es> = { es, en };
 
-export function hrefDe(rol: Rol, seccion: string, detalle?: string | null) {
+export function hrefDe(rol: ViewRole, seccion: string, detalle?: string | null) {
   const params = new URLSearchParams({ rol });
   if (seccion !== 'inicio') params.set('seccion', seccion);
   if (detalle) params.set('detalle', detalle);
@@ -72,7 +72,7 @@ function useCerrarAlTocarFuera(menu: { current: HTMLDetailsElement | null }) {
 }
 
 function MenuPildora() {
-  const { rol, cambiarRol, firmando, ir, abrir } = useMaqueta();
+  const { rol: signingRole, viewRole: rol, cambiarRol, firmando, ir, abrir } = useMaqueta();
   const lang = useLang();
   const t = COPY[lang];
   const nombreRol = NOMBRE_ROL[lang];
@@ -101,13 +101,13 @@ function MenuPildora() {
         {firmando && <p className="m2-nota" role="status">{t.firmaEnCurso}</p>}
         <p className="m2-pildora-grupo" id="m2-ver-como">{t.verComo}</p>
         <div role="group" aria-labelledby="m2-ver-como">
-          {(['operador', 'instructor', 'jefatura'] as const).map(opcion => <button key={opcion} type="button"
+          {VIEW_ROLES.map(opcion => <button key={opcion} type="button"
             aria-pressed={opcion === rol} disabled={firmando}
             onClick={() => { cerrar(opcion === rol); if (opcion !== rol) cambiarRol(opcion); }}>
             {nombreRol[opcion]}
           </button>)}
         </div>
-        <button type="button" className="m2-pildora-reiniciar" onClick={() => { cerrar(false); abrir('guia'); }}>{t.guia}</button>
+        {signingRole && <button type="button" className="m2-pildora-reiniciar" onClick={() => { cerrar(false); abrir('guia'); }}>{t.guia}</button>}
         <button type="button" className="m2-pildora-reiniciar" disabled={firmando} onClick={() => { cerrar(false); setConfirmar(true); }}>
           {t.reiniciar}
         </button>
@@ -158,7 +158,7 @@ export default function Marco({ pestanas, activa, children }: {
   activa: string;
   children: ReactNode;
 }) {
-  const { rol, ir, seccion, detalle, lista, estado, personaId } = useMaqueta();
+  const { rol: signingRole, viewRole: rol, ir, seccion, detalle, lista, estado, personaId } = useMaqueta();
   const t = COPY[useLang()];
   const primera = useRef(true);
   const anterior = useRef(`${rol}|${seccion}`);
@@ -197,7 +197,7 @@ export default function Marco({ pestanas, activa, children }: {
     </a>);
   // La escena aparece una vez y solo donde es protagonista: en el Inicio. Las pantallas de trabajo van sobre papel.
   const enInicio = seccion === 'inicio';
-  const estaAlDia = lista && alDia(personaId, rol, estado, FECHA_MAQUETA);
+  const estaAlDia = lista && signingRole !== null && alDia(personaId, signingRole, estado, FECHA_MAQUETA);
   return <div className="v-app m2" style={estiloEscena(estaAlDia)} data-escena={enInicio ? 'protagonista' : undefined} data-input="pointer" data-maqueta-lista={lista || undefined}
     onPointerDownCapture={evento => { evento.currentTarget.dataset.input = 'pointer'; }}
     onClickCapture={evento => { if (evento.detail > 0) evento.currentTarget.dataset.input = 'pointer'; }}
