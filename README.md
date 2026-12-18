@@ -4,7 +4,9 @@
 
 <h1 align="center">Vespi Mining</h1>
 
-<p align="center"><a href="#espanol">Leer en español</a></p>
+<p align="center">
+  <b><a href="https://vespi-mining.vercel.app">Live demo</a> · <a href="https://youtu.be/ykpjSqwMOpM">Demo video (2:40)</a> · <a href="https://github.com/andresanemic/vespi-mining/releases/download/v1.0/vespi-mining-deck-v1.pdf">Pitch deck</a> · <a href="https://stellar.expert/explorer/testnet/contract/CBR3TZXWIEKQFXLWUIIREUKATWKQCNNM7KQ4UUIWAGQE2M3NJQQ7RXDB">Contract on Stellar Expert</a></b>
+</p>
 
 **Prove your mining certification is valid. Show nothing else.** A haul truck operator certified at one mine starts over at the next: the new site needs one answer, whether she may run this machine today, and to give it she hands over her whole file. Her contractor's monthly payment waits until someone has read the files of the whole crew. In Vespi Mining, three people sign each certification with their own passkey, and the operator proves on her own device that it is still valid without showing her name, ID or scores. A contract approves the payment held in the client's escrow once the crew covers the slots the client asked for. It runs on Stellar testnet.
 
@@ -21,6 +23,8 @@
 > **Try it.** [Live demo](https://vespi-mining.vercel.app) · [Demo video](https://youtu.be/ykpjSqwMOpM) · [`crew_gate` on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBR3TZXWIEKQFXLWUIIREUKATWKQCNNM7KQ4UUIWAGQE2M3NJQQ7RXDB). Select **Enter the demo**, then choose a role. To switch languages, open settings at the top right. Everything is testnet, with fictional people and companies.
 >
 > **The three signatures, in order.** As **Operator**, open Training and request an evaluation. As **Instructor**, open that trainee's request and select **Certify**: in the demo that one press accepts the request and marks the evaluation complete. As **Supervisor**, **Validate**. Each step asks for a passkey.
+>
+> **Then the proof and the payment.** As **Principal** (the client company), open Payments, set the crew slots and create the month. As **Operator**, open Permissions, generate the proof and hand it to the contractor. As **Contractor**, open Crew and send the proofs. As **Principal**, release the payment.
 
 ## What exists today, and what it leaves out
 
@@ -233,11 +237,10 @@ GPL-3.0. The circuit includes `circomlib` templates and the web bundle ships `sn
 
 ---
 
+<details>
+<summary><b>Leer en español</b></summary>
+
 <a id="espanol"></a>
-
-<h1 align="center">Vespi Minería</h1>
-
-<p align="center"><a href="#vespi-mining">Read in English</a></p>
 
 **Demuestra que tu certificación minera está vigente. No muestres nada más.** Una operadora de camión de extracción certificada en una faena parte de cero en la siguiente: la faena nueva necesita una sola respuesta, si puede operar hoy este equipo, y para darla ella entrega su carpeta completa. El pago mensual de su contratista espera hasta que alguien haya leído las carpetas de toda la dotación. En Vespi Minería, tres personas firman cada certificación con su propia passkey, y la operadora demuestra en su propio dispositivo que sigue vigente sin mostrar su nombre, su RUT ni sus notas. Un contrato aprueba el pago retenido en el escrow de la mandante cuando la dotación cubre los cupos que la mandante pidió. Corre en la testnet de Stellar.
 
@@ -246,6 +249,8 @@ GPL-3.0. The circuit includes `circomlib` templates and the web bundle ships `sn
 > **Pruébala.** [Demo en vivo](https://vespi-mining.vercel.app) · [Video de la demo](https://youtu.be/ykpjSqwMOpM) · [`crew_gate` en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBR3TZXWIEKQFXLWUIIREUKATWKQCNNM7KQ4UUIWAGQE2M3NJQQ7RXDB). Elige **Entrar a la demo** y después un rol. Para cambiar de idioma, abre los ajustes arriba a la derecha. Todo es testnet, con personas y empresas ficticias.
 >
 > **Las tres firmas, en orden.** Como **Operador**, abre Instrucción y pide una evaluación. Como **Instructor**, abre el pedido de esa persona y elige **Certificar**: en la demo ese toque acepta la solicitud y deja la evaluación completa. Como **Jefatura**, **Validar**. Cada paso pide una passkey.
+>
+> **Después la prueba y el pago.** Como **Mandante**, abre Pagos, define los cupos de la dotación y crea el mes. Como **Operador**, abre Autorizaciones, genera la prueba y entrégala a la contratista. Como **Contratista**, abre Dotación y envía las pruebas. Como **Mandante**, libera el pago.
 
 ## Qué existe hoy y qué deja fuera
 
@@ -455,3 +460,5 @@ Hecho con asistencia de IA: el código, las pruebas y los documentos se escribie
 ## Licencia
 
 GPL-3.0. El circuito incluye plantillas de `circomlib` y el paquete web distribuye `snarkjs`, ambos GPL-3.0. El verificador Groth16 de `contracts/crew_gate/` está adaptado de `stellar/soroban-examples` (Apache-2.0). El kernel de Vespi en `app/src/lib/kernel/` es Apache-2.0 y conserva sus propios `LICENSE` y `NOTICE`. Ver [`LICENSES.md`](./LICENSES.md).
+
+</details>
