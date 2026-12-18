@@ -148,7 +148,8 @@ export const solicitudesV2: Solicitud[] = recibosV2.map(recibo => ({
 }));
 export const etapasV2: EstadoMaqueta['etapas'] = Object.fromEntries([
   ...recibosV2.filter(r => r.pasos[1].fecha).map(r => [r.id, { teorica: 5, practica: 5 }]),
-  ...enEvaluacion.map(r => [r.id, { teorica: 5, practica: 3 }]),
+  // The fourth one already finished every step: an instructor who has just arrived can certify and sign right away.
+  ...enEvaluacion.map((r, i) => [r.id, { teorica: 5, practica: i === 3 ? 5 : 3 }]),
 ]);
 // Cinco autorizaciones del área vencen en la semana del 21 de diciembre («vencen juntas»); tres ya vencieron.
 const venceEnDiciembre: Record<number, string> = { 1: '2026-12-23', 2: '2026-12-22', 5: '2026-12-22', 6: '2026-12-24', 9: '2026-12-24' };
@@ -161,7 +162,7 @@ export const brechasV2: EstadoMaqueta['brechas'] = {
   [porValidar[0].id]: { texto: 'Revisión del equipo al inicio del turno', cerrada: true, clave: 'inspeccion' },
   [porValidar[2].id]: { texto: 'Uso de la radio en el cruce de rampas', cerrada: true, clave: 'radio' },
   [enEvaluacion[0].id]: frenado, [enEvaluacion[1].id]: frenado, [enEvaluacion[2].id]: frenado,
-  [enEvaluacion[3].id]: { texto: 'Uso de la radio en el cruce de rampas', cerrada: false, clave: 'radio' },
+  [enEvaluacion[3].id]: { texto: 'Uso de la radio en el cruce de rampas', cerrada: true, clave: 'radio' },
 };
 // Revisión de calidad de partida: casi todas revisadas, cuatro en revisión y una anulada (grupo 4).
 const enRevision = new Set([autorizaciones[1].id, autorizaciones[4].id, autorizaciones[12].id, autorizaciones[17].id]);

@@ -35,9 +35,11 @@ const plainPattern = term => new RegExp((BOUNDED.has(term) ? '(?<![\\p{L}\\p{N}_
 
 const RULES = [];
 // The vendored kernel ships its upstream NOTICE verbatim, as Apache 2.0 requires; it carries the author's name.
+// The README's team line names the author and the hub he leads, on purpose.
 const KERNEL_NOTICE = 'app/src/lib/kernel/NOTICE';
 for (const [cls, terms] of Object.entries(PLAIN)) for (const t of terms) {
-  RULES.push({ cls, re: plainPattern(decode(t)), ...(cls === 'owner-name' ? { skip: path => path.replaceAll('\\', '/').endsWith(KERNEL_NOTICE) } : {}) });
+  RULES.push({ cls, re: plainPattern(decode(t)), ...(cls === 'owner-name' ? { skip: path => { const p = path.replaceAll('\\', '/'); return p.endsWith(KERNEL_NOTICE) || p === 'README.md' || p.endsWith('/README.md'); } }
+    : cls === 'internal-name' ? { skip: path => /(^|[\\/])README\.md$/.test(path) } : {}) });
 }
 // The interface audit's finding code, as a whole word and in capitals (lowercase byte runs in binary keys are noise),
 // outside the lockfile (a package version contains it).
@@ -48,7 +50,7 @@ RULES.push({ cls: 'criterion-code', re: /(?<![\p{L}\p{N}_])VM-\d{2}(?!\d)/giu })
 // A Stellar secret seed: S and 55 base32 characters.
 RULES.push({ cls: 'secret', re: /(?<![A-Z2-7])S[A-Z2-7]{55}(?![A-Z2-7])/g });
 // The Trustless Work key names (with or without _V2) anywhere but right after `process.env.`.
-RULES.push({ cls: 'secret', re: new RegExp('(?<!process\\.env\\.)(?<![\\w])' + decode('VFJVU1RMRVNTX1dPUktfQVBJX0tFWQ==') + '(?:_V2)?(?![\\w])', 'g') });
+RULES.push({ cls: 'secret', re: new RegExp('(?<!process\\.env\\.)(?<![\\w])' + decode('VFJVU1RMRVNTX1dPUktfQVBJX0tFWQ==') + '(?:_V2)?(?![\\w])(?!=(?:your-testnet-key|tu-clave-de-testnet)(?![\\w-]))', 'g') });
 
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i === -1 ? undefined : args[i + 1]; };

@@ -66,10 +66,22 @@ function Evaluacion({ recibo, setModo }: { recibo: Recibo; setModo: (m: Modo) =>
   const lang = useLang();
   const t = COPY[lang];
   const impedimento = impedimentoEs && mensaje(impedimentoEs, lang);
+  const correccionPendiente = devoluciones.length > correcciones.length;
+  // In the demo the instructor arrives and signs: one press accepts the request, completes what is left of the evaluation and opens the signature.
+  const certificarAhora = () => {
+    const reciboId = recibo.id;
+    if (!solicitud?.decision && !despachar({ tipo: 'responderSolicitud', reciboId, decision: 'aceptada' })) return;
+    for (const etapa of ['teorica', 'practica'] as const) {
+      for (let paso = etapas[etapa] + 1; paso <= 5; paso++) if (!despachar({ tipo: 'completarPasoEtapa', reciboId, etapa, paso })) return;
+    }
+    if (brecha && !brecha.cerrada && !despachar({ tipo: 'cerrarBrecha', reciboId })) return;
+    setModo('certificar');
+  };
   if (!solicitud?.decision) return <section className="m2-seccion" aria-label={t.solicitud}>
     <p><strong>{t.porAceptar}</strong>{t.pidio(nombre(recibo.alumnoId), recibo.programa, etiqueta('equipo', recibo.equipo, lang))}</p>
     <div className="m2-acciones">
-      <button type="button" className="mobile-action" onClick={() => despachar({ tipo: 'responderSolicitud', reciboId: recibo.id, decision: 'aceptada' })}>{t.aceptar}</button>
+      <button type="button" className="mobile-action" onClick={certificarAhora}>{t.certificar}</button>
+      <button type="button" className="m2-secundario" onClick={() => despachar({ tipo: 'responderSolicitud', reciboId: recibo.id, decision: 'aceptada' })}>{t.aceptar}</button>
       <button type="button" className="m2-secundario" onClick={() => setModo('rechazar')}>{t.rechazarMotivo}</button>
     </div>
   </section>;
@@ -85,10 +97,10 @@ function Evaluacion({ recibo, setModo }: { recibo: Recibo; setModo: (m: Modo) =>
       <p><strong>{t.devueltoPor}</strong>{t.el}{conHora(devoluciones.at(-1)!.fecha, lang)}: {lang === 'es' ? <>«{devoluciones.at(-1)!.comentario}»</> : <>“{devoluciones.at(-1)!.comentario}”</>}</p>
       <button type="button" className="m2-secundario" onClick={() => setModo('correccion')}>{t.registrarCorreccion}</button>
     </div>}
-    {impedimento && <p className="m2-nota" id="m2-falta-certificar">{t.paraCertificar}{impedimento.charAt(0).toLowerCase() + impedimento.slice(1)}</p>}
+    {impedimento && correccionPendiente && <p className="m2-nota" id="m2-falta-certificar">{t.paraCertificar}{impedimento.charAt(0).toLowerCase() + impedimento.slice(1)}</p>}
     <div className="m2-acciones">
-      <button type="button" className="mobile-action" disabled={Boolean(impedimento)} aria-describedby={impedimento ? 'm2-falta-certificar' : undefined}
-        onClick={() => setModo('certificar')}>{t.certificar}</button>
+      <button type="button" className="mobile-action" disabled={correccionPendiente} aria-describedby={correccionPendiente ? 'm2-falta-certificar' : undefined}
+        onClick={certificarAhora}>{t.certificar}</button>
       <button type="button" className="m2-secundario" onClick={() => setModo('cerrar')}>{t.cerrarSin}</button>
     </div>
   </section>;

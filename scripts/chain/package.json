@@ -1,6 +1,7 @@
 {
   "name": "vespi-mining-chain-scripts",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "Testnet scripts for the Vespi Mining contracts: deployment, TTL, seeding, third-party anchor check and the escrow roles probe.",
   "type": "module",
   "scripts": {

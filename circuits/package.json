@@ -2,6 +2,7 @@
   "name": "vespi-mining-circuits",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "Validity circuit for Vespi Mining: proves a credential is current without revealing it.",
   "type": "module",
   "scripts": {
