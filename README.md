@@ -18,7 +18,7 @@
 
 **It does not judge how well anyone works.** It makes two things checkable: who signed a certification, and whether it is still valid. What a certification is worth stays a decision for people.
 
-> **Try it.** [Live demo](https://vespi-mining.vercel.app) · [Demo video](https://github.com/andresanemic/vespi-mining/releases/download/v1.0/vespi-mining-demo.mp4) · [`crew_gate` on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBR3TZXWIEKQFXLWUIIREUKATWKQCNNM7KQ4UUIWAGQE2M3NJQQ7RXDB). Select **Enter the demo**, then choose a role. To switch languages, open settings at the top right. Everything is testnet, with fictional people and companies.
+> **Try it.** [Live demo](https://vespi-mining.vercel.app) · [Demo video](https://youtu.be/ykpjSqwMOpM) · [`crew_gate` on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBR3TZXWIEKQFXLWUIIREUKATWKQCNNM7KQ4UUIWAGQE2M3NJQQ7RXDB). Select **Enter the demo**, then choose a role. To switch languages, open settings at the top right. Everything is testnet, with fictional people and companies.
 >
 > **The three signatures, in order.** As **Operator**, open Training and request an evaluation. As **Instructor**, open that trainee's request and select **Certify**: in the demo that one press accepts the request and marks the evaluation complete. As **Supervisor**, **Validate**. Each step asks for a passkey.
 
@@ -243,7 +243,7 @@ GPL-3.0. The circuit includes `circomlib` templates and the web bundle ships `sn
 
 **No juzga qué tan bien trabaja nadie.** Deja dos cosas comprobables: quién firmó una certificación y si sigue vigente. Cuánto vale una certificación sigue siendo una decisión de personas.
 
-> **Pruébala.** [Demo en vivo](https://vespi-mining.vercel.app) · [Video de la demo](https://github.com/andresanemic/vespi-mining/releases/download/v1.0/vespi-mining-demo.mp4) · [`crew_gate` en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBR3TZXWIEKQFXLWUIIREUKATWKQCNNM7KQ4UUIWAGQE2M3NJQQ7RXDB). Elige **Entrar a la demo** y después un rol. Para cambiar de idioma, abre los ajustes arriba a la derecha. Todo es testnet, con personas y empresas ficticias.
+> **Pruébala.** [Demo en vivo](https://vespi-mining.vercel.app) · [Video de la demo](https://youtu.be/ykpjSqwMOpM) · [`crew_gate` en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBR3TZXWIEKQFXLWUIIREUKATWKQCNNM7KQ4UUIWAGQE2M3NJQQ7RXDB). Elige **Entrar a la demo** y después un rol. Para cambiar de idioma, abre los ajustes arriba a la derecha. Todo es testnet, con personas y empresas ficticias.
 >
 > **Las tres firmas, en orden.** Como **Operador**, abre Instrucción y pide una evaluación. Como **Instructor**, abre el pedido de esa persona y elige **Certificar**: en la demo ese toque acepta la solicitud y deja la evaluación completa. Como **Jefatura**, **Validar**. Cada paso pide una passkey.
 
