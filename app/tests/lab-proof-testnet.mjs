@@ -112,7 +112,7 @@ async function payAndRevoke(page, id) {
   const monthOf = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).month, visitKey);
   await open(page, 'rol=mandante&seccion=pagos');
   await page.getByRole('button', { name: 'Set crew slots' }).click();
-  await sheet(page).getByLabel('Equipment', { exact: true }).selectOption('1');
+  await sheet(page).getByRole('combobox').selectOption('1');
   await sheet(page).getByLabel('Number of slots').fill('3');
   for (const checkbox of await sheet(page).getByRole('checkbox').all()) await checkbox.check();
   await sheet(page).getByRole('button', { name: 'Create and fund the month' }).click();
@@ -170,15 +170,18 @@ try {
       }),
     };
   }, [visitKey, mockKey, id]);
-  const safari = await webkit.launch();
-  try {
-    // Windows' Playwright WebKit cannot validate the audit endpoint's certificate in this runner.
-    const mobile = await safari.newContext({ ...devices['iPhone 13 Mini'], ignoreHTTPSErrors: true });
-    await mobile.addInitScript(({ fixture, contracts }) => {
-      window.__vespiCadenaPrueba = { contracts };
-      for (const [key, value] of Object.entries(fixture)) sessionStorage.setItem(key, value);
-    }, { fixture, contracts });
-    await check(await mobile.newPage(), id, 'WebKit iPhone 13 mini');
-  } finally { await safari.close(); }
-  if (process.argv.includes('--payment')) await payAndRevoke(page, id);
+  if (process.argv.includes('--payment')) {
+    await payAndRevoke(page, id);
+  } else {
+    const safari = await webkit.launch();
+    try {
+      // Windows' Playwright WebKit cannot validate the audit endpoint's certificate in this runner.
+      const mobile = await safari.newContext({ ...devices['iPhone 13 Mini'], ignoreHTTPSErrors: true });
+      await mobile.addInitScript(({ fixture, contracts }) => {
+        window.__vespiCadenaPrueba = { contracts };
+        for (const [key, value] of Object.entries(fixture)) sessionStorage.setItem(key, value);
+      }, { fixture, contracts });
+      await check(await mobile.newPage(), id, 'WebKit iPhone 13 mini');
+    } finally { await safari.close(); }
+  }
 } finally { await chrome.close(); }

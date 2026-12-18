@@ -66,7 +66,8 @@ export default function ProbarSinMostrar({ receipt, onClose }: { receipt: Recibo
     : !pass || textoVigencia(pass.vence).estado === 'vencido' ? 'expired'
     : !credential ? 'no-credential'
     : undefined;
-  const status = paymentStatus?.state === 'counted' ? 'counted'
+  const status = localStatus === 'revoked' ? 'revoked'
+    : paymentStatus?.state === 'counted' ? 'counted'
     : localStatus ?? result?.status ?? paymentStatus?.state ?? (handed ? 'handed' : undefined);
   const equipment = etiqueta('equipo', target ? EQUIPOS[target.equipo] : receipt.equipo, lang);
   const date = isoDate(target?.fecha ?? RAMP.fecha);
